@@ -50,7 +50,7 @@ private struct Panel: View {
         @Bindable var capture = capture
         VStack(alignment: .leading, spacing: 12) {
             TextField("", text: $capture.text, axis: .vertical)
-                .interfaceFont(16)
+                .font(.system(size: 18, weight: .regular))
                 .lineSpacing(3)
                 .lineLimit(capture.mode == .task ? 1...6 : 3...9)
                 .foregroundStyle(theme.text.color)
@@ -59,6 +59,14 @@ private struct Panel: View {
                 .padding(.horizontal, 10)
                 .accessibilityLabel(capture.title(of: capture.mode))
                 .onChange(of: capture.text) { finishLine(from: $0, to: $1) }
+            if capture.mode == .task, let understood = understoodLine, !understood.isEmpty {
+                Text(understood)
+                    .interfaceFont(13, style: .footnote)
+                    .foregroundStyle(theme.accent.text.color)
+                    .padding(.horizontal, 10)
+                    .transition(.opacity)
+                    .accessibilityIdentifier("entryDay")
+            }
             if capture.mode == .task, choosing != nil || capture.day != nil || !capture.tags.isEmpty { options }
             HStack(spacing: 8) {
                 if let todo = capture.todo {
@@ -76,11 +84,11 @@ private struct Panel: View {
                 if capture.mode == .note { tool("展開", "arrow.up.left.and.arrow.down.right") { capture.expand() } }
                 Button { capture.send() } label: {
                     Image(systemName: capture.isChanging ? "checkmark" : "arrow.up")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(theme.accent.onFill.color)
-                        .frame(width: 38, height: 38)
-                        .background(theme.accent.fill.color, in: Leaf.chip)
-                        .contentShape(.rect.inset(by: -3))
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(theme.editorBg.color)
+                        .frame(width: 40, height: 40)
+                        .background(theme.ink, in: .circle)
+                        .contentShape(.circle.inset(by: -3))
                 }
                 .buttonStyle(PressStyle(scale: 0.9))
                 .disabled(capture.isEmpty)
@@ -89,9 +97,9 @@ private struct Panel: View {
             }
             if capture.mode == .note { templateRow }
         }
-        .padding(12)
-        .padding(.top, 6)
-        .floating(theme, .card)
+        .padding(14)
+        .padding(.top, 4)
+        .glassPanel(theme, radius: 28)
         .frame(maxWidth: 560)
         .padding(.horizontal, 10)
         .padding(.bottom, 10)
@@ -112,12 +120,20 @@ private struct Panel: View {
         }
     }
 
-    /// In a list of tasks, Return is the end of one and the start of the next.
+    private var understoodLine: String? {
+        let parsed = Words(capture.text)
+        var parts: [String] = []
+        if let day = parsed.day { parts.append(Day.label(of: day)) }
+        parts.append(contentsOf: parsed.tags.map { "#\($0)" })
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    /// For a task or thought, Return sends the item and keeps the panel open for the next one.
     private func finishLine(from old: String, to new: String) {
         func lines(_ text: String) -> Int { text.reduce(0) { $1.isNewline ? $0 + 1 : $0 } }
-        guard capture.mode == .task, lines(new) > lines(old), let end = new.lastIndex(where: \.isNewline)
+        guard capture.mode == .task || capture.mode == .day, lines(new) > lines(old), let end = new.lastIndex(where: \.isNewline)
         else { return }
-        if capture.todo != nil {
+        if capture.todo != nil || capture.thought != nil {
             capture.text = new.replacing("\n", with: " ")
             return capture.send()
         }

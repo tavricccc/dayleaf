@@ -22,7 +22,7 @@ struct NoticeView: View {
         if library.isSearching { return nil }
         if library.isChoosing { return .choice }
         switch library.tab {
-        case .today, .tasks: return .entry
+        case .today, .tasks: return .tabs
         case .calendar, .notes: return desk.isWide ? nil : .tabs
         }
     }
