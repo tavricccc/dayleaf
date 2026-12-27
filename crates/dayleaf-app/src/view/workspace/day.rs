@@ -112,11 +112,18 @@ fn draw_panel(
         return;
     }
     let p = app.palette;
-    // Same ground with a single vertical hairline on the left; no tinted panel.
-    frame.rect(
-        Rect::new(panel.x, panel.y + 8.0, 1.0, (panel.h - 16.0).max(0.0)),
-        p.border,
-    );
+    // Same ground with a single hairline: horizontal when stacked (narrow), vertical on wide.
+    if panel.x <= app.layout.editor.x + 1.0 {
+        frame.rect(
+            Rect::new(panel.x + 20.0, panel.y, (panel.w - 40.0).max(0.0), 1.0),
+            p.border,
+        );
+    } else {
+        frame.rect(
+            Rect::new(panel.x, panel.y + 8.0, 1.0, (panel.h - 16.0).max(0.0)),
+            p.border,
+        );
+    }
     let list = Rect::new(
         panel.x,
         panel.y + 4.0,

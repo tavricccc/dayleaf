@@ -137,12 +137,23 @@ pub(crate) fn draw_plus_button(app: &mut App, frame: &mut Frame<'_>) {
             app.layout.window.h,
         )
     };
-    let btn = Rect::new(
-        (page.right() - PLUS_MARGIN - PLUS_SIZE).round(),
-        (page.bottom() - PLUS_MARGIN - PLUS_SIZE).round(),
-        PLUS_SIZE,
-        PLUS_SIZE,
-    );
+    let btn = if app.layout.tabs.h > 0.0 {
+        Rect::new(
+            (page.right() - 16.0 - PLUS_SIZE).round(),
+            (app.layout.tabs.bottom() - 14.0 - PLUS_SIZE)
+                .max(app.layout.tabs.y)
+                .round(),
+            PLUS_SIZE,
+            PLUS_SIZE,
+        )
+    } else {
+        Rect::new(
+            (page.right() - PLUS_MARGIN - PLUS_SIZE).round(),
+            (page.bottom() - PLUS_MARGIN - PLUS_SIZE).round(),
+            PLUS_SIZE,
+            PLUS_SIZE,
+        )
+    };
     app.writing.capture.plus_btn = btn;
 
     let p = app.palette;

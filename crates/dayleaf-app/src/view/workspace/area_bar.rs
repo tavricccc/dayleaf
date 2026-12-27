@@ -1,13 +1,14 @@
-//! The four places as tabs below the page of a narrow window.
+//! The four places as an icon capsule at the bottom left of a narrow window.
 
-use dayleaf_render::{FontKind, Frame, Rect};
+use dayleaf_render::{Color, Frame, Rect};
 
 use crate::app::App;
 use crate::app::workspace::writing::WritingArea;
 use crate::icons;
-use crate::theme::R_DAYCARD;
+use crate::view::draw_card;
 
-const LABEL: f32 = 11.0;
+const CAPSULE_H: f32 = 58.0;
+const PLUS_SLOT: f32 = 58.0;
 
 pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     app.writing.tabs.clear();
@@ -15,34 +16,51 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     if area.h <= 0.0 {
         return;
     }
-    let p = &app.palette;
+    let p = app.palette;
     let accent = app.active_accent();
     let mouse = app.page_mouse();
-    frame.rect(area, p.editor_bg);
-    let inner = area.inset(12.0, 4.0);
+    let capsule_w = (area.w - 16.0 - 16.0 - 12.0 - PLUS_SLOT).max(160.0);
+    let capsule = Rect::new(
+        area.x + 16.0,
+        (area.bottom() - 14.0 - CAPSULE_H).max(area.y),
+        capsule_w,
+        CAPSULE_H,
+    );
+    draw_card(
+        frame,
+        &p,
+        capsule,
+        (CAPSULE_H * 0.5).into(),
+        p.popup_bg.alpha(1.0),
+    );
+    let inner = capsule.inset(6.0, 6.0);
     let w = inner.w / WritingArea::ALL.len() as f32;
     let place = app.writing_place();
+    let chosen_bg = if p.dark {
+        Color::hex(0xFFFFFF).alpha(0.11)
+    } else {
+        Color::hex(0x000000).alpha(0.06)
+    };
     let mut tabs = Vec::with_capacity(WritingArea::ALL.len());
-    for (i, area) in WritingArea::ALL.into_iter().enumerate() {
-        let tab = Rect::new(
-            inner.x + i as f32 * w + 2.0,
-            inner.y,
-            w - 4.0,
-            inner.h - 2.0,
-        );
-        let active = place == area;
+    for (i, kind) in WritingArea::ALL.into_iter().enumerate() {
+        let tab = Rect::new(inner.x + i as f32 * w, inner.y, w, inner.h);
+        let active = place == kind;
+        let r = tab.h * 0.5;
         if active {
-            frame.rounded(tab, accent.soft, R_DAYCARD);
+            frame.rounded(tab, chosen_bg, r);
         } else if tab.contains(mouse.0, mouse.1) {
-            frame.rounded(tab, p.ink_wash(), R_DAYCARD);
+            frame.rounded(tab, p.ink_wash(), r);
         }
-        let color = if active { accent.text } else { p.text_muted };
-        let cx = tab.x + tab.w * 0.5;
-        icons::ui(frame, area.icon(), (cx, tab.y + 17.0), 20.0, color, tab);
-        let title = area.title();
-        let x = cx - frame.measure(FontKind::Ui, LABEL, title) * 0.5;
-        frame.text(FontKind::Ui, LABEL, x, tab.y + 40.0, title, color, tab);
-        tabs.push((tab, area));
+        let color = if active { accent.text } else { p.text };
+        icons::ui(
+            frame,
+            kind.icon(),
+            (tab.x + tab.w * 0.5, tab.y + tab.h * 0.5),
+            20.0,
+            color,
+            tab,
+        );
+        tabs.push((tab, kind));
     }
     app.writing.tabs = tabs;
 }

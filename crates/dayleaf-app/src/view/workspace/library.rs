@@ -394,8 +394,8 @@ fn draw_head(
             dayleaf_editor::display_name(folder).into_owned()
         }
     };
-    let add = HeadTools::new(area).icon(app, frame, icons::UiIcon::Plus);
-    hits.push((add, LibraryTarget::CreateNote));
+    let add = Rect::new(area.right() - margin(area), area.y, 0.0, 0.0);
+    let _ = HeadTools::new;
 
     let name = folder.map_or_else(home, name_of);
     let (left, right) = (area.x + margin(area), add.x - 12.0);
