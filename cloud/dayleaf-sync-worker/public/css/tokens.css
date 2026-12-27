@@ -89,3 +89,8 @@
     }
   }
 }
+/* The default accent has values of its own; the others are mixed from their hue. */
+:root:is([data-hue="leaf"], :not([data-hue])) {
+  --accent: light-dark(#3F7A56, #9ED3B2) !important;
+  --accent-quiet: light-dark(#A9C4B3, #4C6A58) !important;
+}

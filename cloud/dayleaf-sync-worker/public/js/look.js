@@ -12,6 +12,7 @@
     const dark = mode === "dark" || (mode === "auto" && system.matches);
     const hue = HUES[localStorage.getItem("dayleaf.hue")] ?? HUES.leaf;
     root.dataset.theme = dark ? "dark" : "light";
+    root.dataset.hue = hue === HUES.leaf ? "leaf" : "other";
     root.style.setProperty("--hue", hue[1]);
     document.querySelector('meta[name="theme-color"]')?.remove();
     const color = document.createElement("meta");

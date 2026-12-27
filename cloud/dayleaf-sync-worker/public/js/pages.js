@@ -253,7 +253,7 @@ export function today([wanted]) {
   const small = matchMedia("(max-width: 760px)");
   const place = () => {
     body.replaceChildren();
-    if (small.matches) body.append(h("div.scroll.today-scroll", h("div.diary", holder), h("div.aside", aside)));
+    if (small.matches) body.append(h("div.scroll.today-scroll.page-scroll", h("div.diary", holder), h("div.aside", aside)));
     else body.append(diary, h("div.aside", aside)), diary.prepend(holder);
   };
   place();
@@ -313,7 +313,7 @@ export function calendar([wanted]) {
   const small = matchMedia("(max-width: 760px)");
   let chosen = month === now.slice(0, 7) ? now : `${month}-01`;
   const grid = h("div.month");
-  const below = h("div.cal-summary.scroll.only-phone");
+  const below = h("div.cal-summary.scroll.page-scroll.only-phone");
   const shift = (by) => {
     const [year, m] = month.split("-").map(Number);
     const at = year * 12 + m - 1 + by;
@@ -383,7 +383,7 @@ export function tasks() {
   const now = todayIn();
   const numEl = h("span.head-num", "0");
   const lateEl = h("p.late");
-  const list = h("div.body.scroll");
+  const list = h("div.body.scroll.page-scroll");
 
   function draw() {
     const all = store.tasks();
@@ -439,6 +439,9 @@ const ago = (seconds) => {
 
 const FOLDER_PATH = "M.6 14C.6 5 5 .6 14 .6H56c6 0 9 2 12.5 6l3 3.5c3 3.5 6 5 11 5h63c9 0 14 5 14 14V75.4c0 9-5 14-14 14H14c-9 0-13.4-5-13.4-14Z";
 
+/** How a note begins, without the title that repeats its name. */
+const opening = ({ path, text }, length) => plain(text.slice(0, length)).replace(new RegExp(`^${escape(store.nameOf(path))}\\n?`), "");
+
 function folderCard(name, inside, notes) {
   const first = notes[0];
   const front = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -446,7 +449,7 @@ function folderCard(name, inside, notes) {
   front.setAttribute("viewBox", "0 0 160 90");
   front.setAttribute("preserveAspectRatio", "none");
   front.innerHTML = `<path d="${FOLDER_PATH}"/>`;
-  const preview = first ? plain(first.text.slice(0, 400)).slice(0, 60) : "";
+  const preview = first ? opening(first, 400).slice(0, 60) : "";
   const link = h("a.card-item", {
     href: `#/notes/${(inside + name).split("/").map(encodeURIComponent).join("/")}`,
   },
@@ -465,7 +468,7 @@ function folderCard(name, inside, notes) {
 export function library(parts) {
   const folder = parts.filter(Boolean).join("/");
   const numEl = h("span.head-num", "0");
-  const body = h("div.body.scroll");
+  const body = h("div.body.scroll.page-scroll");
 
   function draw() {
     const inside = folder ? `${folder}/` : "";
@@ -483,8 +486,9 @@ export function library(parts) {
     const own = all.filter(({ path }) => !path.slice(inside.length).includes("/")).sort((a, b) => b.modified - a.modified);
     const items = [
       ...[...folders].sort(([a], [b]) => a.localeCompare(b, "zh-Hant")).map(([name, notes]) => folderCard(name, inside, notes)),
-      ...own.map(({ path, text, modified }) => {
-        const snippet = plain(text.slice(0, 1200)).replace(new RegExp(`^${escape(store.nameOf(path))}\\n?`), "");
+      ...own.map((note) => {
+        const { path, modified } = note;
+        const snippet = opening(note, 1200);
         return h("a.card-item", { href: dayOf(path)?.part === "diary" ? toDay(dayOf(path).day) : toNote(path) },
           h("div.note-sheet", h("p", snippet)),
           h("b", store.nameOf(path)),
@@ -591,7 +595,7 @@ export function note(parts) {
       h("a.round", { href: `#/notes/${back.split("/").map(encodeURIComponent).join("/")}`, "aria-label": back || "筆記" }, icon("back")),
       h("span", { style: { flex: "1" } }),
       more),
-    h("div.note.scroll", { onclick: (event) => event.target.matches(".note, .paper") && editor.focusEnd() }, holder, outline));
+    h("div.note.scroll.page-scroll", { onclick: (event) => event.target.matches(".note, .paper") && editor.focusEnd() }, holder, outline));
   const editor = noteEditor(editorBox, path, { hint: "寫點什麼", onText: drawOutline });
   drawOutline(editor.text);
   drawLinks();
@@ -616,7 +620,7 @@ export function note(parts) {
 
 let query = "";
 export function search() {
-  const results = h("div.body.scroll");
+  const results = h("div.body.scroll.page-scroll");
   let at = 0;
   const field = h("input.big-field", {
     value: query,
@@ -674,5 +678,5 @@ export function settings() {
       h("div.setting", h("span", "帳號、裝置和 AI 連線"), h("a", { href: "/account" }, "管理")));
   }
   draw();
-  return { el: h("section.page", h("header.head", h("h1.head-title", "設定")), h("div.body.scroll", box)), title: "設定" };
+  return { el: h("section.page", h("header.head", h("h1.head-title", "設定")), h("div.body.scroll.page-scroll", box)), title: "設定" };
 }
