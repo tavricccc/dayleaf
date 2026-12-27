@@ -29,14 +29,3 @@ pub(crate) fn draw_floating(frame: &mut Frame<'_>, p: &Palette, rect: Rect, radi
     frame.rect_except(edge, p.paper_tokens().border, radius + px, covered);
     frame.rounded(snapped, fill, radius);
 }
-
-/// Draw the line to write in: raised over the page by a soft shadow, without an edge.
-pub(crate) fn draw_raised(frame: &mut Frame<'_>, p: &Palette, rect: Rect, radius: Corners) {
-    let covered = Some(frame.covered(rect, radius));
-    let (near, far) = if p.dark { (0.30, 0.24) } else { (0.08, 0.06) };
-    let ink = Color::hex(0x263429);
-    let ink = if p.dark { Color::hex(0x000000) } else { ink };
-    frame.shadow(rect, radius, 2.0, 1.0, ink.alpha(near), covered);
-    frame.shadow(rect, radius, 16.0, 4.0, ink.alpha(far), covered);
-    frame.rounded(rect, p.popup_bg.alpha(1.0), radius);
-}

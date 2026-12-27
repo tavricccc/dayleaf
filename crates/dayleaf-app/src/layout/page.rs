@@ -2,8 +2,8 @@
 
 use dayleaf_render::Rect;
 
-/// Height of the title line, down to what follows it.
-pub(crate) const HEAD_H: f32 = 42.0;
+/// Height of the hero header (large number + breathing room), down to what follows it.
+pub(crate) const HEAD_H: f32 = 96.0;
 /// Height of the small words over a group of rows.
 pub(crate) const LABEL_H: f32 = 28.0;
 /// Text size of the pages, and of the quiet words on them.
@@ -15,11 +15,8 @@ pub(crate) const NARROW: f32 = 600.0;
 /// Height of a leaf of the week, and in a narrow window with the weekday over the number.
 const WEEK_H: f32 = 46.0;
 const WEEK_H_NARROW: f32 = 56.0;
-/// Height of the line to write in, and the space around it.
-pub(crate) const ENTRY_H: f32 = 46.0;
-pub(crate) const ENTRY_GAP: f32 = 10.0;
-/// Height of the tabs below the sheet of a narrow window.
-pub(crate) const TABS_H: f32 = 58.0;
+/// Height of the tabs of a narrow window, with the space below them.
+pub(crate) const TABS_H: f32 = 78.0;
 
 pub(crate) fn week_height(w: f32) -> f32 {
     if w < NARROW { WEEK_H_NARROW } else { WEEK_H }

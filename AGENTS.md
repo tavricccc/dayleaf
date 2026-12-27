@@ -32,14 +32,10 @@ node --test release/common/release.test.mjs
 
 ## iOS Development from Windows
 
-Do everything Windows can do on Windows, including building the Rust core. Use the Mac only for Xcode, the simulator, and iOS tests. Do not install Rust on the Mac.
+There is no Mac any more (`scripts/ios-mac.sh` needs one). GitHub builds, the simulator of this computer shows.
 
-- **SSH**: `ssh macos` (configured in `~/.ssh/config`). Use `ssh -o BatchMode=yes macos '<command>'` in scripts.
-- **Shell on Mac**: non-login zsh; pass longer scripts to `ssh macos bash -s`.
-- **On the Mac**: clone is in `~/projects/dayleaf`, XcodeGen is unpacked in `~/tools/xcodegen`.
-- **Build and open**: commit, then run `bash scripts/ios-mac.sh` in Git Bash on Windows (`DAYLEAF_SIMULATOR="iPad mini (A17 Pro)"` to pick another device; log is `ios/build.log`).
-- **One-time setup**: `rustup target add x86_64-apple-ios`.
-- **Screenshot**: `ssh macos 'xcrun simctl io booted screenshot /tmp/dayleaf.png'`, then `scp macos:/tmp/dayleaf.png <path>`.
+- **Build and test**: push the branch to `personal`, then `gh workflow run ios.yml -R tavricccc/dayleaf --ref <branch>` (`-f only=DayleafTests` for a part). A run is cancelled when no macOS runner comes free in 15 minutes; start it again.
+- **Look at it**: the `x86sim` MCP server (WSL) runs an iPhone 17 Pro with iOS 27. It installs the unsigned IPA or the simulator app of a run as they are (`/mnt/c/...` paths). It needs no Xcode for that. Stop the device when done.
 
 ## Build Artifacts & Disk Footprint
 

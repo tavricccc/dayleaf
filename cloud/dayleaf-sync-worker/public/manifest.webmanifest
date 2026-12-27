@@ -3,8 +3,8 @@
   "short_name": "Dayleaf",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#E9EEE8",
-  "theme_color": "#E9EEE8",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

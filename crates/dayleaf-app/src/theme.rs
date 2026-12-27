@@ -428,43 +428,40 @@ pub const TOGGLE_W: f32 = 26.0;
 /// 并排的按钮之间的间距。
 pub const BUTTON_GAP: f32 = 2.0;
 
-// 圆角半径（逻辑像素）
-/// 列表行和按钮的圆角半径。
-pub const RADIUS_ROW: Corners = Corners::leaf(13.0, 4.0);
-/// 菜单、悬停提示、改动卡片这类贴着内容弹出的小浮层的圆角半径。
-pub const RADIUS_POPUP: Corners = Corners::leaf(18.0, 8.0);
-/// 编辑区里小块底色（行内按钮、代码语言标签、格子悬停）的圆角。
-pub const RADIUS_SMALL: Corners = Corners::leaf(9.0, 3.0);
-/// 查找条、跳转条、右上角的提醒这类浮动单行条的圆角半径。
-pub const RADIUS_BAR: Corners = Corners::leaf(18.0, 7.0);
-/// 设置等较大的浮动卡片的圆角半径（逻辑像素）。
-pub const RADIUS_CARD: Corners = Corners::leaf(26.0, 10.0);
-/// 侧栏、编辑区两张卡片的圆角半径。
-pub const RADIUS_ISLAND: Corners = Corners::leaf(26.0, 10.0);
-/// 写作工作区浮起编辑卡片与窗口边缘之间的留白（逻辑像素）。
-pub const CARD_MARGIN: f32 = 8.0;
-/// 文本选区的圆角半径。
-pub const RADIUS_SELECTION: Corners = Corners::leaf(5.0, 2.0);
+// 圆角半径（逻辑像素）— 所有角落等大，符合極簡設計規範（docs/design/README.md）
+/// 列表行、按鈕、輸入框與選單的圓角半徑。
+pub const RADIUS_ROW: Corners = Corners::all(12.0);
+/// 對話框、浮層面板的圓角半徑。
+pub const RADIUS_POPUP: Corners = Corners::all(20.0);
+/// 編輯區內行內程式碼、小標籤與微標記的圓角。
+pub const RADIUS_SMALL: Corners = Corners::all(6.0);
+/// 搜尋列、提醒條等浮動單行條的圓角半徑。
+pub const RADIUS_BAR: Corners = Corners::all(12.0);
+/// 設定等較大浮動卡片的圓角半徑。
+pub const RADIUS_CARD: Corners = Corners::all(20.0);
+/// 側欄、編輯區邊界圓角半徑。
+pub const RADIUS_ISLAND: Corners = Corners::all(0.0);
+/// 寫作工作區邊緣留白（邏輯像素）。
+pub const CARD_MARGIN: f32 = 0.0;
+/// 文字選區的圓角半徑。
+pub const RADIUS_SELECTION: Corners = Corners::all(6.0);
 
-// Writing redesign geometry tokens.
-/// Note card, folder card, and today hero card corner radius.
-pub const R_CARD: Corners = Corners::leaf(24.0, 8.0);
-/// Floating bars and capture panel corner radius.
-pub const R_FLOATING: Corners = Corners::leaf(26.0, 10.0);
+// Minimal design geometry tokens.
+/// Note card and folder card corner radius.
+pub const R_CARD: Corners = Corners::all(14.0);
+/// Floating add panel corner radius.
+pub const R_FLOATING: Corners = Corners::all(28.0);
 /// Chip, `SegmentButton`, and link card corner radius.
-pub const R_CHIP: Corners = Corners::leaf(13.0, 4.0);
-/// Calendar past day card corner radius.
-pub const R_DAYCARD: Corners = Corners::leaf(18.0, 6.0);
-/// Todo checkbox corner radius.
-pub const R_BOX: Corners = Corners::leaf(9.0, 3.0);
-/// The chip of a folder.
-pub const R_FOLDER: Corners = Corners::leaf(16.0, 5.0);
-/// The panel beside a day.
-pub const R_PANEL: Corners = Corners::leaf(20.0, 8.0);
-/// The number of today in the calendar.
-pub const R_BADGE: Corners = Corners::leaf(10.0, 3.0);
-/// The smallest leaf: a dot for a task.
-pub const R_BUD: Corners = Corners::leaf(3.5, 1.2);
+pub const R_CHIP: Corners = Corners::all(12.0);
+/// Calendar day highlight corner radius.
+pub const R_DAYCARD: Corners = Corners::all(12.0);
+/// Small checkbox / mark corner radius.
+/// Folder card corner radius.
+pub const R_FOLDER: Corners = Corners::all(14.0);
+/// Small badge corner radius.
+pub const R_BADGE: Corners = Corners::all(6.0);
+/// Small dot corner radius.
+pub const R_BUD: Corners = Corners::all(6.0);
 /// Maximum logical width of the writing column.
 pub const PAPER_MAX_WIDTH: f32 = 760.0;
 
@@ -536,7 +533,7 @@ pub const SETTINGS_DESC_LINE: f32 = 18.0;
 pub const SETTINGS_DESC_LINES: usize = 3;
 
 /// 设置页卡片圆角半径（逻辑像素），统一普通分组、Sync、Keys、Agent 与扩展卡片。
-pub const SETTINGS_CARD_RADIUS: Corners = Corners::leaf(18.0, 6.0);
+pub const SETTINGS_CARD_RADIUS: Corners = Corners::all(20.0);
 /// 嵌在设置卡片顶部的交互演示横幅高度（逻辑像素）。
 pub const SETTINGS_DEMO_H: f32 = 64.0;
 /// 组上方标题行的高度（含与组之间的间距）。

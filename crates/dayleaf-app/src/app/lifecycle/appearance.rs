@@ -369,11 +369,13 @@ impl App {
     /// 渲染层无法使用配置的字体时，返回面向用户的错误说明。
     pub(in crate::app) fn apply_fonts(&mut self) -> Result<(), String> {
         let [mono, ui, body, heading, body_cjk, heading_cjk, mono_cjk] = self.font_specs();
+        let display = crate::app::settings::note_font::resolve_display_font_specs();
         let set = dayleaf_render::FontSet {
             mono: &mono,
             ui: &ui,
             body: &body,
             heading: &heading,
+            display: &display,
             body_cjk: &body_cjk,
             heading_cjk: &heading_cjk,
             mono_cjk: &mono_cjk,

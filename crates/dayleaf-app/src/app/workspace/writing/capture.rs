@@ -30,12 +30,19 @@ pub(crate) enum CaptureMode {
 impl CaptureMode {
     pub(crate) const ALL: [Self; 3] = [Self::Thoughts, Self::Task, Self::Note];
 
-    pub(crate) const fn title_zh_tw(self, in_diary: bool) -> &'static str {
+    pub fn title_zh_tw(self) -> &'static str {
         match self {
             Self::Thoughts => "隨手記",
             Self::Task => "待辦",
-            Self::Note if in_diary => "日記",
-            Self::Note => "新筆記",
+            Self::Note => "筆記",
+        }
+    }
+
+    pub(crate) const fn next(self) -> Self {
+        match self {
+            Self::Thoughts => Self::Task,
+            Self::Task => Self::Note,
+            Self::Note => Self::Thoughts,
         }
     }
 }
@@ -130,6 +137,8 @@ pub(crate) struct CaptureState {
     /// Templates to start from, those used last first; read when the panel opens.
     pub templates: Vec<TemplateEntry>,
     pub hits: CaptureHits,
+    /// Hit rectangle for the floating plus button on Today, Calendar, Tasks and Notes.
+    pub plus_btn: Rect,
 }
 
 impl CaptureState {
@@ -173,6 +182,19 @@ impl App {
         self.writing.capture.open = true;
     }
 
+    /// Whether the floating plus button should be shown on the current page.
+    pub(crate) fn plus_button_shown(&self) -> bool {
+        self.tasks_shown()
+            || self.calendar_shown()
+            || self.library_shown()
+            || self.layout.day_panel.h > 0.0
+    }
+
+    /// Open the quick capture panel.
+    pub(crate) fn quick_capture(&mut self) {
+        self.open_capture(None);
+    }
+
     /// Open the quick capture panel with an optional explicit mode.
     pub(crate) fn open_capture(&mut self, mode: Option<CaptureMode>) {
         if !self.writing.capture.open {
@@ -190,10 +212,14 @@ impl App {
         }
         self.writing.capture.mode = mode.unwrap_or(if self.tasks_shown() {
             CaptureMode::Task
+        } else if self.calendar_shown() {
+            CaptureMode::Thoughts
+        } else if self.library_shown() {
+            CaptureMode::Note
         } else {
             CaptureMode::Thoughts
         });
-        // A thought goes to the day on screen.
+        // A thought or task goes to the day on screen.
         self.writing.capture.thought_day =
             active_diary_day(self).filter(|_| !self.writing.area_active);
         self.reveal_capture();
@@ -296,7 +322,28 @@ impl App {
 
         let undo: Option<WritingUndo> = match mode {
             CaptureMode::Thoughts => self.jot_thought(&text, thought_day),
-            CaptureMode::Task => self.add_tasks_to_inbox(&text, &tags, day),
+            CaptureMode::Task => {
+                let today = local_today();
+                let parsed = dayleaf_markdown::task_words::read_task(&text, today);
+                let mut merged_tags = tags;
+                for tag in parsed.tags {
+                    if !merged_tags.contains(&tag) {
+                        merged_tags.push(tag);
+                    }
+                }
+                if self.tasks_shown()
+                    && let Some(tag) = &self.writing.tasks.tag_filter
+                    && !merged_tags.contains(tag)
+                {
+                    merged_tags.push(tag.clone());
+                }
+                let body = if parsed.body.is_empty() {
+                    &text
+                } else {
+                    &parsed.body
+                };
+                self.add_tasks_to_inbox(body, &merged_tags, parsed.day.or(day).or(thought_day))
+            }
             CaptureMode::Note if in_diary => self.append_text_to_today_diary(&text),
             CaptureMode::Note => self.create_note_from_capture(&text).map(|(_, u)| u),
         };

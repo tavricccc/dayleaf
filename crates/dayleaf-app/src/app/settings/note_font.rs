@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use dayleaf_render::FontSpec;
 
-/// Stored id for the default note font, the bundled `Resource Han Rounded`.
+/// Stored id for the default note font, the bundled `SweiInter`.
 pub(crate) const BUILTIN_NOTE_FONT_ID: &str = "";
 /// Stored id for the bundled Swei Inter.
 pub(crate) const SWEI_NOTE_FONT_ID: &str = "Swei Inter";
@@ -66,6 +66,14 @@ pub(crate) fn typst_fonts() -> Vec<PathBuf> {
     FILES.into_iter().filter_map(bundled_font).collect()
 }
 
+/// Resolve the bundled light display font used for hero numerals and calendar day numbers.
+pub(crate) fn resolve_display_font_specs() -> Vec<FontSpec> {
+    if let Some(path) = bundled_font("SweiInter-Light.ttf") {
+        return vec![FontSpec::Path(path)];
+    }
+    Vec::new()
+}
+
 /// Resolve `config.markdown_note_font` into renderer `FontSpec`s for body & heading text.
 ///
 /// Passing the regular face lets `dayleaf-render`'s `Face::open_bold` find the bold face of the
@@ -78,12 +86,7 @@ pub(crate) fn resolve_note_font_specs(configured: Option<&str>) -> Vec<FontSpec>
             FontSpec::Name("Microsoft JhengHei UI".to_owned()),
         ];
     }
-    let bundled = if id == BUILTIN_NOTE_FONT_ID {
-        Some((
-            "ResourceHanRoundedTW-Regular.ttf",
-            "Resource Han Rounded TW",
-        ))
-    } else if id.eq_ignore_ascii_case(SWEI_NOTE_FONT_ID) {
+    let bundled = if id == BUILTIN_NOTE_FONT_ID || id.eq_ignore_ascii_case(SWEI_NOTE_FONT_ID) {
         Some(("SweiInter-Regular.ttf", SWEI_NOTE_FONT_ID))
     } else {
         None
@@ -114,7 +117,7 @@ mod tests {
         assert_eq!(named, vec![FontSpec::Name("Noto Serif TC".to_owned())]);
 
         for (id, file) in [
-            (BUILTIN_NOTE_FONT_ID, "ResourceHanRoundedTW-Regular.ttf"),
+            (BUILTIN_NOTE_FONT_ID, "SweiInter-Regular.ttf"),
             (SWEI_NOTE_FONT_ID, "SweiInter-Regular.ttf"),
         ] {
             let specs = resolve_note_font_specs(Some(id));

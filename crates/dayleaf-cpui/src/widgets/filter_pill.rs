@@ -136,7 +136,7 @@ impl<'a, A> Widget<'a, A> for FilterPill<'a, A> {
     fn build(self, ctx: UiCtx<'_>) -> Node<'a, A> {
         let theme = ctx.theme;
         let h = self.height.max(16.0);
-        let radius = self.radius.unwrap_or(Corners::leaf(h * 0.46, h * 0.15));
+        let radius = self.radius.unwrap_or(Corners::all(h * 0.5));
         let font_size = self.text_size.unwrap_or(match self.size {
             Size::Small => (ctx.font_small - 1.0).max(9.0),
             Size::Medium | Size::Large => ctx.font_small,

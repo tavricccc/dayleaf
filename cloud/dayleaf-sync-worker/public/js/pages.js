@@ -2,9 +2,9 @@
 import { createEditor } from "./editor.js";
 import { ask, checkbox, h, icon, menu, notice } from "./ui.js";
 import * as store from "./store.js";
-import { addDays, appendBlocks, dayOf, diaryPath, isStamp, parseThoughts, removeThought, replaceThought, thoughtSource, thoughtsPath, timeIn, todayIn, weekday } from "./days.mjs";
+import { addDays, dayOf, diaryPath, isStamp, parseThoughts, removeThought, replaceThought, thoughtsPath, todayIn, weekday } from "./days.mjs";
 import { INBOX, appendTask, removeTask, replaceTask, setDone, taskSource } from "./tasks.mjs";
-import { dateName, dayName, readTask, shortWeekday, weekdayName } from "./words.mjs";
+import { dateName, dayName, readTask, weekdayName } from "./words.mjs";
 
 export const toNote = (path) => `#/note/${path.split("/").map(encodeURIComponent).join("/")}`;
 const toDay = (day) => (day === todayIn() ? "#/today" : `#/day/${day}`);
@@ -31,7 +31,7 @@ function clean(path) {
 
 /** An editor for the note at `path`, which may not exist yet. */
 function noteEditor(parent, path, options = {}) {
-  const editor = createEditor(parent, store.textOf(path) ?? "", {
+  return createEditor(parent, store.textOf(path) ?? "", {
     ...options,
     onChange(text) {
       if (text || store.exists(path)) store.write(path, text);
@@ -63,19 +63,30 @@ function noteEditor(parent, path, options = {}) {
       }
     },
   });
-  return editor;
 }
 
-async function create(name, folder = "") {
+async function create(name, folder = "", body = "") {
   const base = `${folder ? `${folder}/` : ""}${name.replace(/[\\:*?"<>|]/g, "-") || "未命名"}`;
   let path = `${base}.md`;
   for (let n = 2; store.exists(path); n++) path = `${base} ${n}.md`;
-  store.write(path, "", { now: true });
+  store.write(path, body, { now: true });
   fresh = path;
   location.hash = toNote(path);
 }
+export function createFromText(raw, folder = "") {
+  const lines = raw.split("\n");
+  const title = (lines[0] ?? "").trim();
+  const body = lines.slice(1).join("\n").trimStart();
+  create(title, folder, body);
+}
 /** The note that was just made: its name waits to be written. */
 let fresh = null;
+
+/** Phone-only quiet icons in the top-right corner of main pages. */
+const phoneActs = () => [
+  h("a.round.only-phone", { href: "#/search", "aria-label": "搜尋" }, icon("search")),
+  h("a.round.only-phone", { href: "#/settings", "aria-label": "設定" }, icon("settings")),
+];
 
 // ---------- Tasks
 
@@ -90,14 +101,16 @@ function change(task, next) {
 function taskRow(task, { today = todayIn(), hideDay } = {}) {
   const late = !task.done && task.day && task.day < today;
   const words = task.body.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~=]{2,}|`/g, "");
+  const metaRight = task.day && task.day !== hideDay
+    ? h("span.num", { class: late && "late" }, dayName(task.day, today))
+    : task.tags.length > 0 && h("span", task.tags[0]);
   const row = h("div.task", { class: task.done && "is-done" },
     checkbox(task.done, words, (done) => {
       row.classList.toggle("is-done", done);
-      setTimeout(() => change(task, (text) => setDone(text, task.line, task.source, done)), 260);
+      setTimeout(() => change(task, (text) => setDone(text, task.line, task.source, done)), 220);
     }),
     h("button.text", { onclick: () => edit() }, words),
-    h("div.meta", task.tags.map((tag) => h("span", `#${tag}`)),
-      task.day && task.day !== hideDay && h("span.num", { class: late && "late" }, dayName(task.day, today))));
+    h("div.meta", metaRight));
   function edit() {
     const field = h("input", { value: [task.body, ...task.tags.map((tag) => `#${tag}`)].join(" "), "aria-label": "待辦" });
     const date = h("input", { type: "date", value: task.day ?? "", "aria-label": "日期" });
@@ -133,49 +146,8 @@ function taskRow(task, { today = todayIn(), hideDay } = {}) {
 }
 
 const byDay = (a, b) => (a.day ?? "9").localeCompare(b.day ?? "9");
-
-/** The line to write in: a task or a thought, with the day it is for. */
-function entry(day, { kinds = ["task", "thought"] } = {}) {
-  let kind = kinds.includes(localStorage.getItem("dayleaf.kind")) ? localStorage.getItem("dayleaf.kind") : kinds[0];
-  const names = { task: "待辦", thought: "隨手記" };
-  const when = h("span.when");
-  const field = h("input", { enterkeyhint: "done", autocomplete: "off", value: sessionStorage.getItem("dayleaf.entry") ?? "",
-    oninput: () => (sessionStorage.setItem("dayleaf.entry", field.value), look()),
-    onkeydown: (event) => {
-      if (event.key === "Tab" && kinds.length > 1 && !event.shiftKey) (event.preventDefault(), turn());
-      if (event.key === "Escape") field.blur();
-    } });
-  const button = h("button.kind", { onclick: () => (turn(), field.focus()), disabled: kinds.length < 2 });
-  const look = () => {
-    const today = todayIn();
-    button.textContent = names[kind];
-    field.placeholder = kind === "task" ? "要做什麼？可以寫「明天」或 #標籤" : "想到什麼就寫下來";
-    field.setAttribute("aria-label", `新增${names[kind]}`);
-    const read = readTask(field.value, today);
-    when.textContent = kind === "task" && read.day ? dayName(read.day, today) : "";
-  };
-  const turn = () => {
-    kind = kinds[(kinds.indexOf(kind) + 1) % kinds.length];
-    localStorage.setItem("dayleaf.kind", kind);
-    look();
-  };
-  look();
-  const form = h("form.entry", { onsubmit: (event) => {
-    event.preventDefault();
-    if (!field.value.trim()) return;
-    if (kind === "task") {
-      const read = readTask(field.value, todayIn());
-      store.write(INBOX, appendTask(store.textOf(INBOX) ?? "", taskSource({ ...read, day: read.day ?? day })));
-    } else {
-      const path = thoughtsPath(day ?? todayIn());
-      store.write(path, appendBlocks(store.textOf(path) ?? "", thoughtSource(field.value, timeIn())));
-    }
-    field.value = "";
-    sessionStorage.removeItem("dayleaf.entry");
-    look();
-  } }, button, field, when);
-  return { el: form, focus: () => field.focus() };
-}
+const charsOf = (day) => (store.textOf(diaryPath(day)) ?? "").trim().length
+  + parseThoughts(store.textOf(thoughtsPath(day)) ?? "").reduce((sum, t) => sum + t.text.length, 0);
 
 // ---------- Today
 
@@ -183,26 +155,62 @@ export function today([wanted]) {
   const now = todayIn();
   const day = isStamp(wanted ?? "") ? wanted : now;
   const path = diaryPath(day);
-  const week = h("div.week");
+  const year = Number(day.slice(0, 4));
+  const month = Number(day.slice(5, 7));
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const currentNum = Number(day.slice(8));
+  const monthStamp = (n) => `${day.slice(0, 7)}-${String(n).padStart(2, "0")}`;
+
+  const rhythm = h("div.rhythm", {
+    role: "slider",
+    tabindex: "0",
+    "aria-label": "這個月每天寫了多少",
+    "aria-valuemin": "1",
+    "aria-valuemax": String(daysInMonth),
+    "aria-valuenow": String(currentNum),
+  });
   const aside = h("div.scroll");
   const holder = h("div.editor");
-  const line = entry(day);
 
-  function drawWeek() {
-    const first = addDays(day, -weekday(day));
-    const due = store.tasks().filter((task) => !task.done && task.day);
-    week.replaceChildren(
-      h("a.round", { href: toDay(addDays(day, -7)), "aria-label": "上一週" }, icon("back")),
-      ...Array.from({ length: 7 }, (_, i) => {
-        const at = addDays(first, i);
-        const count = Math.min(3, due.filter((task) => task.day === at).length);
-        return h("a.day", { href: toDay(at), draggable: "false", "aria-label": `${dateName(at, now)} ${weekdayName(at)}`, "aria-current": at === day && "date", style: { "text-decoration": "none" },
-          class: `${store.textOf(diaryPath(at))?.trim() || store.textOf(thoughtsPath(at))?.trim() ? "is-written" : ""} ${at === now ? "is-today" : ""}` },
-        h("small", shortWeekday(at)), h("b", String(Number(at.slice(8)))), count > 0 && h("span.buds", Array.from({ length: count }, () => h("i"))));
+  function drawRhythm() {
+    const due = new Set(store.tasks().filter((t) => !t.done && t.day).map((t) => t.day));
+    rhythm.setAttribute("aria-valuenow", String(currentNum));
+    rhythm.replaceChildren(
+      ...Array.from({ length: daysInMonth }, (_, i) => {
+        const n = i + 1;
+        const stamp = monthStamp(n);
+        const chars = charsOf(stamp);
+        const height = chars > 0 ? Math.round(5 + 33 * Math.sqrt(Math.min(chars, 800) / 800)) : 2;
+        const classes = [chars > 0 ? "w" : "e"];
+        if (stamp === day) classes.push("now");
+        if (due.has(stamp)) classes.push("t");
+        return h("i", { class: classes.join(" "), style: { "--h": `${height}px` } });
       }),
-      h("a.round", { href: toDay(addDays(day, 7)), "aria-label": "下一週" }, icon("forward")),
     );
   }
+
+  let dragging = false;
+  const pickFromPointer = (clientX) => {
+    const rect = rhythm.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    const n = Math.min(daysInMonth, Math.max(1, Math.round(ratio * (daysInMonth - 1)) + 1));
+    const target = monthStamp(n);
+    if (target !== day) location.hash = toDay(target);
+  };
+  rhythm.addEventListener("pointerdown", (event) => {
+    dragging = true;
+    rhythm.setPointerCapture(event.pointerId);
+    pickFromPointer(event.clientX);
+  });
+  rhythm.addEventListener("pointermove", (event) => dragging && pickFromPointer(event.clientX));
+  rhythm.addEventListener("pointerup", () => (dragging = false));
+  rhythm.addEventListener("pointercancel", () => (dragging = false));
+  rhythm.addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    location.hash = toDay(addDays(day, step));
+  });
 
   function drawAside() {
     const tasks = store.tasks();
@@ -211,9 +219,8 @@ export function today([wanted]) {
     const thoughts = parseThoughts(store.textOf(thoughtsPath(day)) ?? "");
     const at = aside.scrollTop;
     aside.replaceChildren(
-      h("section.group", h("div.label", h("span", "待辦")),
-        due.length ? due.map((task) => taskRow(task, { today: now, hideDay: day })) : h("p.none", day < now ? "這天沒有待辦" : "沒有要做的事")),
-      thoughts.length > 0 && h("section.group", h("div.label", h("span", "隨手記")), thoughts.map(thoughtRow)));
+      h("section.group", due.length ? due.map((task) => taskRow(task, { today: now, hideDay: day })) : h("p.none", day < now ? "這天沒有待辦" : "沒有要做的事")),
+      thoughts.length > 0 && h("section.group", thoughts.map(thoughtRow)));
     aside.scrollTop = at;
   }
 
@@ -238,39 +245,38 @@ export function today([wanted]) {
     return h("div.thought", h("time", thought.time ?? ""), h("p", linked(thought.text)), more);
   }
 
-  drawWeek();
+  drawRhythm();
   drawAside();
   const editor = noteEditor(holder, path, { hint: day > now ? "先為這天寫點什麼" : "今天過得怎麼樣？" });
   const diary = h("div.diary.scroll", { onclick: (event) => event.target.matches(".diary, .editor") && editor.focusEnd() }, holder);
-  const body = h("div.today", diary, h("div.aside", aside, line.el));
-  // On a phone everything scrolls together and the line to write in stays at the bottom.
+  const body = h("div.today");
   const small = matchMedia("(max-width: 760px)");
   const place = () => {
     body.replaceChildren();
-    if (small.matches) body.append(h("div.scroll.today-scroll", h("div.diary", holder), h("div.aside", aside)), line.el);
-    else body.append(diary, h("div.aside", aside, line.el)), diary.prepend(holder);
+    if (small.matches) body.append(h("div.scroll.today-scroll.page-scroll", h("div.diary", holder), h("div.aside", aside)));
+    else body.append(diary, h("div.aside", aside)), diary.prepend(holder);
   };
   place();
   small.addEventListener("change", place);
 
   const el = h("section.page",
-    h("header.head", h("h1", dateName(day, now), h("span.sub", weekdayName(day))),
-      day !== now && h("a.chip", { href: "#/today", style: { "line-height": "30px", "text-decoration": "none" } }, "回到今天"),
-      h("a.round.only-phone", { href: "#/search", "aria-label": "搜尋" }, icon("search")),
-      h("a.round.only-phone", { href: "#/settings", "aria-label": "設定" }, icon("settings"))),
-    week, body);
-  swipe(week, (step) => (location.hash = toDay(addDays(day, step * 7))));
+    h("header.head",
+      h("a.head-num", { href: `#/calendar/${day.slice(0, 7)}`, "aria-label": "打開日曆" }, String(currentNum)),
+      h("div.head-side", h("p", `${month}月`), h("p.soft", weekdayName(day))),
+      h("div.head-acts",
+        day !== now && h("a.today-link", { href: "#/today" }, "今天"),
+        ...phoneActs())),
+    rhythm, body);
   return {
     el, title: dayName(day, now),
     update(paths) {
       if (paths.has(path)) editor.replace(store.textOf(path) ?? "");
-      drawWeek();
+      drawRhythm();
       if (!aside.contains(document.activeElement) || !document.activeElement.matches("input")) drawAside();
     },
     key(event) {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       if (step) location.hash = toDay(addDays(day, step));
-      else if (event.key === "n") (event.preventDefault(), line.focus());
       else if (event.key === "Enter") (event.preventDefault(), editor.focusEnd());
     },
     leave: () => (small.removeEventListener("change", place), store.flush(), editor.destroy()),
@@ -307,7 +313,7 @@ export function calendar([wanted]) {
   const small = matchMedia("(max-width: 760px)");
   let chosen = month === now.slice(0, 7) ? now : `${month}-01`;
   const grid = h("div.month");
-  const below = h("div.body.scroll.only-phone", { style: { "align-content": "start", "padding-top": "14px" } });
+  const below = h("div.cal-summary.scroll.page-scroll.only-phone");
   const shift = (by) => {
     const [year, m] = month.split("-").map(Number);
     const at = year * 12 + m - 1 + by;
@@ -320,33 +326,49 @@ export function calendar([wanted]) {
     grid.replaceChildren(..."日一二三四五六".split("").map((name) => h("small", name)),
       ...Array.from({ length: weeks * 7 }, (_, i) => {
         const day = addDays(first, i);
+        const chars = charsOf(day);
+        const barW = chars > 0 ? Math.round(5 + 19 * Math.sqrt(Math.min(chars, 800) / 800)) : 0;
         const text = plain(store.textOf(diaryPath(day)) ?? "") || plain(parseThoughts(store.textOf(thoughtsPath(day)) ?? "").map((t) => t.text).join("，"));
         const own = tasks.filter((task) => task.day === day);
-        return h("button.cell", { "aria-label": `${dateName(day, now)} ${weekdayName(day)}`, "aria-current": small.matches && day === chosen && "date",
-          class: `${text ? "is-written" : ""} ${day.slice(0, 7) === month ? "" : "is-other"} ${day === now ? "is-today" : ""} ${own.some((t) => !t.done) ? "has-tasks" : ""}`,
+        return h("button.cell", {
+          "aria-label": `${dateName(day, now)} ${weekdayName(day)}`,
+          "aria-current": small.matches && day === chosen && "date",
+          class: `${day.slice(0, 7) === month ? "" : "is-other"} ${day === now ? "is-today" : ""} ${own.some((t) => !t.done) ? "has-tasks" : ""}`,
           onclick: () => {
             if (!small.matches || day === chosen) return (location.hash = toDay(day));
             chosen = day;
             draw();
-          } },
-        h("b", String(Number(day.slice(8)))), text && h("p", text), own.slice(0, 3).map((task) => h("span", { class: task.done && "is-done" }, task.body)));
+          },
+        },
+        h("b", String(Number(day.slice(8)))),
+        text && h("p", text),
+        own.slice(0, 2).map((task) => h("span.cal-task", { class: task.done && "is-done" }, task.body)),
+        barW > 0 && h("s.cal-bar", { style: { width: `${barW}px` } }));
       }));
     const own = tasks.filter((task) => task.day === chosen);
     const text = store.textOf(diaryPath(chosen))?.trim();
-    below.replaceChildren(h("a.found", { href: toDay(chosen) }, h("b", `${dateName(chosen, now)} ${weekdayName(chosen)}`), h("p", plain(text ?? "") || "還沒寫日記")),
+    below.replaceChildren(
+      h("a", { href: toDay(chosen), style: { color: "inherit", "text-decoration": "none" } },
+        h("p", plain(text ?? "") || "還沒寫日記")),
       ...own.map((task) => taskRow(task, { today: now, hideDay: chosen })));
   }
   draw();
   const [year, m] = month.split("-");
   const el = h("section.page",
-    h("header.head", h("h1", `${Number(m)}月`, h("span.sub", year)),
-      month !== now.slice(0, 7) && h("a.chip", { href: "#/calendar", style: { "line-height": "30px", "text-decoration": "none" } }, "回到今天"),
-      h("a.round", { href: shift(-1), "aria-label": "上個月" }, icon("back")), h("a.round", { href: shift(1), "aria-label": "下個月" }, icon("forward"))),
+    h("header.head",
+      h("span.head-num", String(Number(m))),
+      h("div.head-side", h("p", "月"), h("p.soft", year)),
+      h("div.head-acts",
+        month !== now.slice(0, 7) && h("a.today-link", { href: "#/calendar" }, "今天"),
+        h("a.round", { href: shift(-1), "aria-label": "上個月" }, icon("back")),
+        h("a.round", { href: shift(1), "aria-label": "下個月" }, icon("forward")))),
     grid, below);
   swipe(grid, (step) => (location.hash = shift(step)));
   small.addEventListener("change", draw);
-  return { el, title: "日曆", update: draw, leave: () => small.removeEventListener("change", draw),
-    key: (event) => ({ ArrowLeft: () => (location.hash = shift(-1)), ArrowRight: () => (location.hash = shift(1)) })[event.key]?.() };
+  return {
+    el, title: "日曆", update: draw, leave: () => small.removeEventListener("change", draw),
+    key: (event) => ({ ArrowLeft: () => (location.hash = shift(-1)), ArrowRight: () => (location.hash = shift(1)) })[event.key]?.(),
+  };
 }
 
 /** The words of a text without its marks. */
@@ -359,35 +381,53 @@ export function tasks() {
   let tag = null;
   let showsDone = false;
   const now = todayIn();
-  const list = h("div.body.scroll");
-  const line = entry(null, { kinds: ["task"] });
+  const numEl = h("span.head-num", "0");
+  const lateEl = h("p.late");
+  const list = h("div.body.scroll.page-scroll");
+
   function draw() {
     const all = store.tasks();
     const open = all.filter((task) => !task.done);
+    const lateCount = open.filter((task) => task.day && task.day < now).length;
+    numEl.textContent = String(open.length);
+    lateEl.textContent = lateCount > 0 ? `${lateCount} 件過期` : "";
+    lateEl.hidden = lateCount === 0;
+
     const tags = [...new Set(open.flatMap((task) => task.tags))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
     if (tag && !tags.includes(tag)) tag = null;
     const wanted = (task) => !tag || task.tags.includes(tag);
     const left = open.filter(wanted).sort(byDay);
     const done = all.filter((task) => task.done && wanted(task)).sort((a, b) => byDay(b, a));
     const groups = [
-      ["過了日期", left.filter((task) => task.day && task.day < now)],
+      ["", left.filter((task) => task.day && task.day < now)],
       ["今天", left.filter((task) => task.day === now)],
       ["接下來", left.filter((task) => task.day && task.day > now)],
       ["沒有日期", left.filter((task) => !task.day)],
-    ].filter(([, tasks]) => tasks.length);
+    ].filter(([, items]) => items.length);
     const at = list.scrollTop;
     list.replaceChildren(h("div.column",
-      tags.length > 0 && h("div.filters", [null, ...tags].map((name) => h("button.chip", { "aria-pressed": String(name === tag), onclick: () => (tag = name, draw()) }, name ? `#${name}` : "全部"))),
-      groups.map(([name, tasks]) => h("section.group", h("div.label", name), tasks.map((task) => taskRow(task, { today: now, hideDay: name === "今天" ? now : null })))),
-      !left.length && h("p.none", "都做完了"),
-      done.length > 0 && h("section.group", h("button.label", { "aria-expanded": String(showsDone), onclick: () => (showsDone = !showsDone, draw()) }, icon(showsDone ? "down" : "forward"), `已完成 ${done.length}`),
+      tags.length > 0 && h("div.filters", [null, ...tags].map((name) => h("button.tag-btn", {
+        "aria-pressed": String(name === tag),
+        onclick: () => (tag = name, draw()),
+      }, name ?? "全部"))),
+      groups.map(([name, items]) => h("section.group",
+        name && h("h2.label", name),
+        items.map((task) => taskRow(task, { today: now, hideDay: name === "今天" ? now : null })))),
+      !left.length && h("p.none", "沒有要做的事"),
+      done.length > 0 && h("section.group",
+        h("button.label", { "aria-expanded": String(showsDone), onclick: () => (showsDone = !showsDone, draw()) },
+          icon(showsDone ? "down" : "forward"), `已完成 ${done.length}`),
         showsDone && done.slice(0, 300).map((task) => taskRow(task, { today: now })))));
     list.scrollTop = at;
   }
   draw();
-  const el = h("section.page", h("header.head", h("h1", "待辦")), list, h("div", { style: { "max-width": "800px", padding: "0 18px 8px" } }, line.el));
-  return { el, title: "待辦", update: () => !list.contains(document.activeElement?.closest("form")) && draw(),
-    key: (event) => event.key === "n" && (event.preventDefault(), line.focus()) };
+  const el = h("section.page",
+    h("header.head",
+      numEl,
+      h("div.head-side", h("p", "待辦"), lateEl),
+      h("div.head-acts", ...phoneActs())),
+    list);
+  return { el, title: "待辦", update: () => !list.contains(document.activeElement?.closest("form")) && draw() };
 }
 
 // ---------- Notes
@@ -397,47 +437,94 @@ const ago = (seconds) => {
   return day === todayIn() ? new Date(seconds * 1000).toTimeString().slice(0, 5) : dayName(day, todayIn());
 };
 
+const FOLDER_PATH = "M.6 14C.6 5 5 .6 14 .6H56c6 0 9 2 12.5 6l3 3.5c3 3.5 6 5 11 5h63c9 0 14 5 14 14V75.4c0 9-5 14-14 14H14c-9 0-13.4-5-13.4-14Z";
+
+/** How a note begins, without the title that repeats its name. */
+const opening = ({ path, text }, length) => plain(text.slice(0, length)).replace(new RegExp(`^${escape(store.nameOf(path))}\\n?`), "");
+
+function folderCard(name, inside, notes) {
+  const first = notes[0];
+  const front = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  front.setAttribute("class", "front");
+  front.setAttribute("viewBox", "0 0 160 90");
+  front.setAttribute("preserveAspectRatio", "none");
+  front.innerHTML = `<path d="${FOLDER_PATH}"/>`;
+  const preview = first ? opening(first, 400).slice(0, 60) : "";
+  const link = h("a.card-item", {
+    href: `#/notes/${(inside + name).split("/").map(encodeURIComponent).join("/")}`,
+  },
+  h("div.fold",
+    notes.length > 1 && h("div.note-sheet.p2"),
+    h("div.note-sheet.p1", first && h("h4", store.nameOf(first.path)), preview && h("p", preview)),
+    front),
+  h("b", name),
+  h("small.num", String(notes.length)));
+  link.addEventListener("dragover", (e) => (e.preventDefault(), link.classList.add("is-over")));
+  link.addEventListener("dragleave", () => link.classList.remove("is-over"));
+  link.addEventListener("drop", () => link.classList.remove("is-over"));
+  return link;
+}
+
 export function library(parts) {
   const folder = parts.filter(Boolean).join("/");
-  const body = h("div.body.scroll");
+  const numEl = h("span.head-num", "0");
+  const body = h("div.body.scroll.page-scroll");
+
   function draw() {
     const inside = folder ? `${folder}/` : "";
-    // Days and tasks have places of their own.
     const all = store.all().filter(({ path }) => path.startsWith(inside) && isNote(path) && (folder || (path !== INBOX && !dayOf(path))));
+    numEl.textContent = String(all.length);
     const folders = new Map();
-    for (const { path } of all) {
-      const rest = path.slice(inside.length);
-      if (rest.includes("/")) folders.set(rest.split("/")[0], (folders.get(rest.split("/")[0]) ?? 0) + 1);
+    for (const note of all) {
+      const rest = note.path.slice(inside.length);
+      if (rest.includes("/")) {
+        const key = rest.split("/")[0];
+        if (!folders.has(key)) folders.set(key, []);
+        folders.get(key).push(note);
+      }
     }
     const own = all.filter(({ path }) => !path.slice(inside.length).includes("/")).sort((a, b) => b.modified - a.modified);
-    body.replaceChildren(
-      folders.size > 0 && h("div.folders", [...folders].sort(([a], [b]) => a.localeCompare(b, "zh-Hant")).map(([name, count]) =>
-        h("a", { href: `#/notes/${(inside + name).split("/").map(encodeURIComponent).join("/")}` }, icon("folder"), name, h("small.num", String(count))))) || "",
-      h("div.shelf", own.map(({ path, text, modified }) => h("a.card", { href: dayOf(path)?.part === "diary" ? toDay(dayOf(path).day) : toNote(path) },
-        h("b", store.nameOf(path)), h("p", { style: { "white-space": "pre-line" } }, plain(text.slice(0, 1200)).replace(new RegExp(`^${escape(store.nameOf(path))}\\n?`), "")), h("small.num", ago(modified))))),
-      own.length || folders.size ? "" : h("p.none", "這裡還沒有筆記"));
+    const items = [
+      ...[...folders].sort(([a], [b]) => a.localeCompare(b, "zh-Hant")).map(([name, notes]) => folderCard(name, inside, notes)),
+      ...own.map((note) => {
+        const { path, modified } = note;
+        const snippet = opening(note, 1200);
+        return h("a.card-item", { href: dayOf(path)?.part === "diary" ? toDay(dayOf(path).day) : toNote(path) },
+          h("div.note-sheet", h("p", snippet)),
+          h("b", store.nameOf(path)),
+          h("small.num", ago(modified)));
+      }),
+    ];
+    body.replaceChildren(items.length ? h("div.cards", items) : h("p.none", "這裡還沒有筆記"));
   }
   draw();
   const up = store.folderOf(folder);
-  const el = h("section.page", h("header.head",
-    folder && h("a.round", { href: `#/notes/${up.split("/").map(encodeURIComponent).join("/")}`, "aria-label": "上一層" }, icon("back")),
-    h("h1", folder ? folder.split("/").pop() : "筆記"),
-    h("button.round", { "aria-label": "新增筆記", onclick: () => create("", folder) }, icon("plus"))), body);
-  return { el, title: folder || "筆記", update: draw, key: (event) => event.key === "n" && (event.preventDefault(), create("", folder)) };
+  const el = h("section.page",
+    h("header.head",
+      folder && h("a.round", { href: `#/notes/${up.split("/").map(encodeURIComponent).join("/")}`, "aria-label": "上一層", style: { "margin-bottom": "10px" } }, icon("back")),
+      numEl,
+      h("div.head-side", h("p", "筆記"), h("p.soft", folder ? folder.split("/").pop() : "最近修改")),
+      h("div.head-acts", ...phoneActs())),
+    body);
+  return { el, title: folder || "筆記", update: draw };
 }
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function note(parts) {
   let path = parts.join("/");
   if (!store.exists(path)) {
-    const el = h("section.page", h("header.head", h("h1", "找不到這篇筆記")), h("div.body", h("p.none", "它可能改了名字，或已經刪除。")));
+    const el = h("section.page", h("header.head", h("h1.head-title", "找不到這篇筆記")), h("div.body", h("p.none", "它可能改了名字，或已經刪除。")));
     return { el, title: "", update: () => store.exists(path) && dispatchEvent(new HashChangeEvent("hashchange")) };
   }
   const holder = h("div.paper");
   const outline = h("nav.outline", { "aria-label": "大綱" });
-  const name = h("input.name", { value: store.nameOf(path), "aria-label": "名稱", spellcheck: false,
+  const name = h("input.name", {
+    value: store.nameOf(path),
+    "aria-label": "名稱",
+    spellcheck: false,
     onchange: () => rename(name.value.trim()),
-    onkeydown: (event) => (event.key === "Enter" && !event.isComposing ? (event.preventDefault(), name.blur(), editor.focus()) : event.key === "Escape" && (name.value = store.nameOf(path), name.blur())) });
+    onkeydown: (event) => (event.key === "Enter" && !event.isComposing ? (event.preventDefault(), name.blur(), editor.focus()) : event.key === "Escape" && (name.value = store.nameOf(path), name.blur())),
+  });
   const editorBox = h("div.editor");
   const links = h("div.links");
 
@@ -504,9 +591,11 @@ export function note(parts) {
   const back = store.folderOf(path);
   holder.append(name, editorBox, links);
   const el = h("section.page",
-    h("header.head", { style: { "padding-bottom": "0" } },
-      h("a.round", { href: `#/notes/${back.split("/").map(encodeURIComponent).join("/")}`, "aria-label": back || "筆記" }, icon("back")), h("span", { style: { flex: "1" } }), more),
-    h("div.note.scroll", { onclick: (event) => event.target.matches(".note, .paper") && editor.focusEnd() }, holder, outline));
+    h("header.head", { style: { "padding-bottom": "8px", "align-items": "center" } },
+      h("a.round", { href: `#/notes/${back.split("/").map(encodeURIComponent).join("/")}`, "aria-label": back || "筆記" }, icon("back")),
+      h("span", { style: { flex: "1" } }),
+      more),
+    h("div.note.scroll.page-scroll", { onclick: (event) => event.target.matches(".note, .paper") && editor.focusEnd() }, holder, outline));
   const editor = noteEditor(editorBox, path, { hint: "寫點什麼", onText: drawOutline });
   drawOutline(editor.text);
   drawLinks();
@@ -531,9 +620,14 @@ export function note(parts) {
 
 let query = "";
 export function search() {
-  const results = h("div.body.scroll");
+  const results = h("div.body.scroll.page-scroll");
   let at = 0;
-  const field = h("input.big-field", { value: query, placeholder: "搜尋", "aria-label": "搜尋", type: "search", autocomplete: "off",
+  const field = h("input.big-field", {
+    value: query,
+    placeholder: "搜尋",
+    "aria-label": "搜尋",
+    type: "search",
+    autocomplete: "off",
     oninput: () => (query = field.value, at = 0, draw()),
     onkeydown: (event) => {
       const found = [...results.querySelectorAll(".found")];
@@ -541,7 +635,8 @@ export function search() {
       if (step && found.length) (event.preventDefault(), at = (at + step + found.length) % found.length, mark());
       if (event.key === "Enter" && !event.isComposing) found[at]?.click();
       if (event.key === "Escape") history.back();
-    } });
+    },
+  });
   const mark = () => results.querySelectorAll(".found").forEach((el, i) => (el.classList.toggle("is-on", i === at), i === at && el.scrollIntoView({ block: "nearest" })));
   function draw() {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -556,13 +651,14 @@ export function search() {
     results.replaceChildren(h("div.column", found.length ? found.map((note) => {
       const line = note.text.split("\n").find((line) => words.some((word) => line.toLowerCase().includes(word))) ?? "";
       const where = line.toLowerCase().indexOf(words.find((word) => line.toLowerCase().includes(word)) ?? "");
-      return h("a.found", { href: dayOf(note.path)?.part === "diary" ? toDay(dayOf(note.path).day) : toNote(note.path) }, h("b", lit(store.nameOf(note.path))),
+      return h("a.found", { href: dayOf(note.path)?.part === "diary" ? toDay(dayOf(note.path).day) : toNote(note.path) },
+        h("b", lit(store.nameOf(note.path))),
         line && h("p", lit(plain(line.slice(Math.max(0, where - 24), where + 160)))));
     }) : h("p.none", "沒有符合的筆記")));
     mark();
   }
   draw();
-  const el = h("section.page", h("header.head", h("div", { style: { flex: "1", "max-width": "744px" } }, field)), results);
+  const el = h("section.page", h("header.head", h("div", { style: { flex: "1", "max-width": "720px" } }, field)), results);
   return { el, title: "搜尋", entered: () => (field.focus(), field.select()), update: draw };
 }
 
@@ -582,5 +678,5 @@ export function settings() {
       h("div.setting", h("span", "帳號、裝置和 AI 連線"), h("a", { href: "/account" }, "管理")));
   }
   draw();
-  return { el: h("section.page", h("header.head", h("h1", "設定")), h("div.body.scroll", box)), title: "設定" };
+  return { el: h("section.page", h("header.head", h("h1.head-title", "設定")), h("div.body.scroll.page-scroll", box)), title: "設定" };
 }

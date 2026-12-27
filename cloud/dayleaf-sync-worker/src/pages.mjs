@@ -7,8 +7,8 @@ const page = (status, title, body, { wide = false } = {}) =>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dayleaf</title>
-<meta name="theme-color" content="#e9eee8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#171b18" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D0E0D" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="/css/tokens.css">
