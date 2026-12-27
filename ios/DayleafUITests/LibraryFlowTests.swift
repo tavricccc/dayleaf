@@ -97,7 +97,7 @@ final class LibraryFlowTests: FlowTestCase {
         capture("170-diary-folder")
 
         // What is written there goes into today.
-        main("新增筆記").tap()
+        main("新增").tap()
         XCTAssertTrue(app.buttons["隨手記"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["新筆記"].exists)
         app.typeText("evening walk")
@@ -127,7 +127,7 @@ final class LibraryFlowTests: FlowTestCase {
         go(to: "筆記")
         app.buttons["小說"].firstMatch.tap()
         settle()
-        main("新增筆記").tap()
+        main("新增").tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         app.typeText("half a thought")
         settle()
@@ -142,7 +142,7 @@ final class LibraryFlowTests: FlowTestCase {
         // It went into the folder on screen.
         XCTAssertTrue(app.buttons["第三章 雨夜"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS '每週回顧'")).firstMatch.exists)
-        main("新增筆記").tap()
+        main("新增").tap()
         XCTAssertTrue(app.buttons["新筆記"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.textViews["新筆記"].exists || app.textFields["新筆記"].exists)
         let draft = app.descendants(matching: .any).matching(NSPredicate(format: "value == 'half a thought'")).firstMatch

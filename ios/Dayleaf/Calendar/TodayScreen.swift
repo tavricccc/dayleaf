@@ -25,7 +25,9 @@ struct DayTitle: View {
     var body: some View {
         HStack(spacing: 10) {
             Button { isPicking = true } label: {
-                HeadTitle(name: Day.name(of: day), detail: Day.weekday(of: day))
+                HeadNumber(
+                    number: Day.number(of: day), order: Int(day.timeIntervalSinceReferenceDate / 3600),
+                    name: Day.monthName(of: day), detail: Day.weekday(of: day))
                     .frame(minHeight: 44)
                     .contentShape(.rect)
             }

@@ -48,7 +48,11 @@ struct CalendarView: View {
     }
 
     private var head: some View {
-        ScreenHead(Day.monthName(of: shown), detail: Day.year(of: shown)) {
+        ScreenHead {
+            HeadNumber(
+                number: Day.month(of: shown), order: Day.months(from: .now, to: shown), name: "月",
+                detail: Day.year(of: shown))
+        } buttons: {
             if month != Self.offset(of: .now) {
                 Button { choose(.now) } label: { Chip(title: "今天", isOn: true) }
                     .buttonStyle(PressStyle(scale: 0.94))

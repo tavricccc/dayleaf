@@ -207,7 +207,7 @@ final class DayTests: FlowTestCase {
     /// The panel takes what comes to mind in front of any screen.
     func testQuickThought() {
         launch()
-        main("新增筆記").tap()
+        main("新增").tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         app.typeText("a good idea")
         settle()

@@ -18,11 +18,6 @@ extension View {
         modifier(GlassSurfaceModifier(theme: theme, cornerRadius: radius, interactive: false))
     }
 
-    /// Floating glass panel with an explicit corner radius.
-    func glassPanel(_ theme: Theme, radius: CGFloat = 28) -> some View {
-        modifier(GlassSurfaceModifier(theme: theme, cornerRadius: radius))
-    }
-
     /// Paper surface with a soft, clearly visible shadow (note cards, folders).
     func paperShadow(_ theme: Theme) -> some View {
         shadow(color: .black.opacity(theme.dark ? 0.40 : 0.05), radius: 1.5, y: 1)

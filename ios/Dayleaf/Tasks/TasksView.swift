@@ -78,8 +78,11 @@ struct TasksView: View {
     private var head: some View {
         let openCount = library.todos.filter { !$0.isDone }.count
         let lateCount = library.todos.filter { !$0.isDone && $0.isLate() }.count
-        let detail = lateCount > 0 ? "待辦 \(lateCount)件過期" : "待辦"
-        return ScreenHead(openCount.formatted(), detail: detail) {
+        return ScreenHead {
+            HeadNumber(
+                number: openCount, name: Library.Tab.tasks.title, detail: lateCount > 0 ? "\(lateCount) 件過期" : "",
+                isLate: true)
+        } buttons: {
             if library.notes.contains(where: { $0.id == Todo.inbox }) {
                 Menu {
                     Button("打開「\(Vault.stem(of: Todo.inbox))」筆記", systemImage: "doc.text") { library.open(Todo.inbox) }

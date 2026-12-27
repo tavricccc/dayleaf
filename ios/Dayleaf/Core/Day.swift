@@ -142,6 +142,8 @@ enum Day {
         date.formatted(Date.FormatStyle(locale: locale).weekday(width))
     }
 
+    static func month(of date: Date) -> Int { calendar.component(.month, from: date) }
+
     static func number(of date: Date) -> Int { calendar.component(.day, from: date) }
 
     static func isSame(_ a: Date, _ b: Date) -> Bool { calendar.isDate(a, inSameDayAs: b) }

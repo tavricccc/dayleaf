@@ -25,7 +25,7 @@ final class TypstFlowTests: FlowTestCase {
 
     func testANewDocument() {
         launch("--typst")
-        main("新增筆記").tap()
+        main("新增").tap()
         XCTAssertTrue(app.buttons["Typst"].waitForExistence(timeout: 10))
         settle()
         capture("400-new")

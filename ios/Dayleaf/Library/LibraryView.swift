@@ -305,7 +305,13 @@ struct LibraryView: View {
 
     /// The head of the first screen, which has no bar of the system.
     private var head: some View {
-        ScreenHead(title) {
+        ScreenHead {
+            if isSelecting {
+                HeadTitle(name: title)
+            } else {
+                HeadNumber(number: library.notes.count(where: \.isOwn), name: title, detail: "最近修改")
+            }
+        } buttons: {
             if isSelecting {
                 Button(action: toggleAll) {
                     Text(selection == everything ? "取消全選" : "全選")
@@ -317,7 +323,6 @@ struct LibraryView: View {
                 LeafDoneButton { withAnimation(.glide) { selection = nil } }.padding(.trailing, 6)
             } else {
                 if !desk.hasSidebar { HeadButton("搜尋", "magnifyingglass") { library.search() } }
-                HeadButton("新增筆記", "plus") { capture.open(.note) }
                 Menu { menu } label: { HeadLabel(symbol: "ellipsis") }.accessibilityLabel("更多")
             }
         }

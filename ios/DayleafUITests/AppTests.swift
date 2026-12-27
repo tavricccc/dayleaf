@@ -20,7 +20,7 @@ final class AppTests: FlowTestCase {
         XCTAssertTrue(app.buttons["交英文作業"].waitForExistence(timeout: 5))
         capture("20-tasks-dark")
         go(to: "筆記")
-        main("新增筆記").tap()
+        main("新增").tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         settle()
         capture("20-panel-dark")

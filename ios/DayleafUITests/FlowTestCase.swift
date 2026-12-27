@@ -127,7 +127,7 @@ class FlowTestCase: XCTestCase {
 
     /// Starts a note from the "+" of 筆記 and goes on with it on the whole screen.
     func newNote() {
-        main("新增筆記").tap()
+        main("新增").tap()
         XCTAssertTrue(app.buttons["展開"].waitForExistence(timeout: 10))
         app.buttons["展開"].tap()
         XCTAssertTrue(app.textViews["editor"].waitForExistence(timeout: 5))
