@@ -22,6 +22,32 @@ export function h(tag, ...children) {
   return el;
 }
 
+/** What each place showed last, so that its number rolls on from there when the page is drawn again. */
+const shownNumbers = new Map();
+
+/**
+ * Writes the large number of `place` into `el`. Digits that differ from what stood there roll up, or
+ * down when `order` (the number itself unless given) went down.
+ */
+export function rollNumber(el, place, value, order = value) {
+  const before = shownNumbers.get(place);
+  shownNumbers.set(place, { value, order });
+  if (before?.value === value && el.textContent) return;
+  const text = String(value);
+  el.textContent = text;
+  if (!before || before.value === value) return;
+  const old = String(before.value).padStart(text.length).slice(-text.length);
+  el.style.setProperty("--roll", order > before.order ? 1 : -1);
+  el.replaceChildren(...[...text].map((digit, i) => (digit === old[i]
+    ? digit
+    : h("span.digit", { style: { "--at": i } },
+      h("span.digit-in", digit),
+      old[i] !== " " && h("span.digit-out", { "aria-hidden": "true" }, old[i])))));
+  // Plain text again, unless it has moved on meanwhile.
+  const last = el.lastChild;
+  setTimeout(() => el.lastChild === last && (el.textContent = text), 700);
+}
+
 const SHAPES = {
   leaf: '<path d="M5 19c0-9 5-14 14.5-14C20 14 15 19.5 8 18.5M5 20.5c1-4 4-7.5 8.5-9.5"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="3.5"/><path d="M4 10h16M8.5 3v3.5M15.5 3v3.5"/>',

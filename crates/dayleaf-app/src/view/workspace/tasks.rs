@@ -5,6 +5,7 @@ use dayleaf_markdown::todos::{Todo, sort_by_day};
 use dayleaf_render::{FontKind, Frame, Rect};
 
 use crate::app::App;
+use crate::app::animation::NumberPlace;
 use crate::app::workspace::writing::{TasksHits, local_today};
 use crate::icons::{self, UiIcon};
 use crate::theme::{PAPER_MAX_WIDTH, RADIUS_ROW};
@@ -54,7 +55,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
         app,
         frame,
         area,
-        &open_count.to_string(),
+        (NumberPlace::Tasks, open_count, open_count as i64),
         t!("writing-area-tasks"),
         &late_line,
         late_color,

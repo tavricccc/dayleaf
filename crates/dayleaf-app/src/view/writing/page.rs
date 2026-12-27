@@ -4,6 +4,7 @@
 use dayleaf_render::{FontKind, Frame, Rect};
 
 use crate::app::App;
+use crate::app::animation::NumberPlace;
 use crate::icons::{self, Direction, UiIcon};
 pub(crate) use crate::layout::page::*;
 use crate::theme::RADIUS_ROW;
@@ -14,7 +15,7 @@ pub(crate) fn draw_hero_header(
     app: &App,
     frame: &mut Frame<'_>,
     area: Rect,
-    number: &str,
+    (place, number, order): (NumberPlace, usize, i64),
     line1: &str,
     line2: &str,
 ) -> f32 {
@@ -22,7 +23,7 @@ pub(crate) fn draw_hero_header(
         app,
         frame,
         area,
-        number,
+        (place, number, order),
         line1,
         line2,
         app.palette.text_muted,
@@ -34,7 +35,7 @@ pub(crate) fn draw_hero_header_with_color(
     app: &App,
     frame: &mut Frame<'_>,
     area: Rect,
-    number: &str,
+    (place, number, order): (NumberPlace, usize, i64),
     line1: &str,
     line2: &str,
     line2_color: dayleaf_render::Color,
@@ -45,21 +46,41 @@ pub(crate) fn draw_hero_header_with_color(
     let num_baseline = area.y + num_size * 0.78;
     let tracking = -0.045 * num_size;
     let mut end = x - 4.0;
+    // Digits that roll reach above the head.
+    let clip = Rect::new(
+        area.x,
+        area.y - num_size * 0.5,
+        area.w,
+        area.h + num_size * 0.5,
+    );
     let mut buf = [0u8; 4];
-    for (i, ch) in number.chars().enumerate() {
+    let mut roll = app.motion.number_roll.get();
+    let digits = roll.step(place, number, order, app.motion_shown());
+    let travel = if roll.goes_up { 0.42 } else { -0.42 } * num_size;
+    app.motion.number_roll.set(roll);
+    for (i, digit) in digits.into_iter().enumerate() {
         if i > 0 {
             end += tracking;
         }
-        let s = ch.encode_utf8(&mut buf);
-        end = frame.text(
-            FontKind::Display,
-            num_size,
-            end,
-            num_baseline,
-            s,
-            p.text,
-            area,
-        );
+        let x = end;
+        let mut draw = |ch: char, dy: f32, opacity: f32| {
+            let color = p.text.alpha(p.text.a * opacity);
+            let s = ch.encode_utf8(&mut buf);
+            frame.text(
+                FontKind::Display,
+                num_size,
+                x,
+                num_baseline + dy,
+                s,
+                color,
+                clip,
+            )
+        };
+        let t = digit.progress;
+        if let Some(old) = digit.old {
+            draw(old, -travel * t, (1.0 - t).powi(2));
+        }
+        end = draw(digit.digit, travel * (1.0 - t), t);
     }
     let side_x = end + 12.0;
     let line_size = if area.w < NARROW { 15.0 } else { 16.0 };

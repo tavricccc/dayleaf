@@ -6,6 +6,7 @@ use dayleaf_i18n::t;
 use dayleaf_markdown::daily::DateKey;
 
 use super::*;
+use crate::app::animation::NumberPlace;
 use crate::app::workspace::library::{
     AttachmentPreview, Attachments, Card, CardContent, Grid, IncomingLayer, JsonExcerpt,
     LibraryTarget, NavDirection, OutgoingLayer, PreviewLine,
@@ -407,7 +408,14 @@ fn draw_head(
         } else {
             "最近修改".to_owned()
         };
-        draw_hero_header(app, frame, area, &count.to_string(), &line1, &line2);
+        draw_hero_header(
+            app,
+            frame,
+            area,
+            (NumberPlace::Notes, count, count as i64),
+            &line1,
+            &line2,
+        );
         let _ = (left, right, TITLE);
         return;
     };

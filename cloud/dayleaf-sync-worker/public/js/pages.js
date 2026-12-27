@@ -1,6 +1,6 @@
 // The pages of the app. Each returns { el, title, update(paths), entered(), leave(), key(event) }.
 import { createEditor } from "./editor.js";
-import { ask, checkbox, h, icon, menu, notice } from "./ui.js";
+import { ask, checkbox, h, icon, menu, notice, rollNumber } from "./ui.js";
 import * as store from "./store.js";
 import { addDays, dayOf, diaryPath, isStamp, parseThoughts, removeThought, replaceThought, thoughtsPath, todayIn, weekday } from "./days.mjs";
 import { INBOX, appendTask, removeTask, replaceTask, setDone, taskSource } from "./tasks.mjs";
@@ -259,9 +259,11 @@ export function today([wanted]) {
   place();
   small.addEventListener("change", place);
 
+  const numEl = h("a.head-num", { href: `#/calendar/${day.slice(0, 7)}`, "aria-label": "打開日曆" });
+  rollNumber(numEl, "today", currentNum, day);
   const el = h("section.page",
     h("header.head",
-      h("a.head-num", { href: `#/calendar/${day.slice(0, 7)}`, "aria-label": "打開日曆" }, String(currentNum)),
+      numEl,
       h("div.head-side", h("p", `${month}月`), h("p.soft", weekdayName(day))),
       h("div.head-acts",
         day !== now && h("a.today-link", { href: "#/today" }, "今天"),
@@ -354,9 +356,11 @@ export function calendar([wanted]) {
   }
   draw();
   const [year, m] = month.split("-");
+  const numEl = h("span.head-num");
+  rollNumber(numEl, "calendar", Number(m), month);
   const el = h("section.page",
     h("header.head",
-      h("span.head-num", String(Number(m))),
+      numEl,
       h("div.head-side", h("p", "月"), h("p.soft", year)),
       h("div.head-acts",
         month !== now.slice(0, 7) && h("a.today-link", { href: "#/calendar" }, "今天"),
@@ -381,7 +385,7 @@ export function tasks() {
   let tag = null;
   let showsDone = false;
   const now = todayIn();
-  const numEl = h("span.head-num", "0");
+  const numEl = h("span.head-num");
   const lateEl = h("p.late");
   const list = h("div.body.scroll.page-scroll");
 
@@ -389,7 +393,7 @@ export function tasks() {
     const all = store.tasks();
     const open = all.filter((task) => !task.done);
     const lateCount = open.filter((task) => task.day && task.day < now).length;
-    numEl.textContent = String(open.length);
+    rollNumber(numEl, "tasks", open.length);
     lateEl.textContent = lateCount > 0 ? `${lateCount} 件過期` : "";
     lateEl.hidden = lateCount === 0;
 
@@ -467,13 +471,13 @@ function folderCard(name, inside, notes) {
 
 export function library(parts) {
   const folder = parts.filter(Boolean).join("/");
-  const numEl = h("span.head-num", "0");
+  const numEl = h("span.head-num");
   const body = h("div.body.scroll.page-scroll");
 
   function draw() {
     const inside = folder ? `${folder}/` : "";
     const all = store.all().filter(({ path }) => path.startsWith(inside) && isNote(path) && (folder || (path !== INBOX && !dayOf(path))));
-    numEl.textContent = String(all.length);
+    rollNumber(numEl, `notes/${folder}`, all.length);
     const folders = new Map();
     for (const note of all) {
       const rest = note.path.slice(inside.length);

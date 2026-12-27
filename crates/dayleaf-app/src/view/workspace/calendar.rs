@@ -9,6 +9,7 @@ use dayleaf_markdown::todos::Todo;
 use dayleaf_render::{FontKind, Frame, Rect};
 
 use crate::app::App;
+use crate::app::animation::NumberPlace;
 use crate::app::workspace::writing::{CalendarHits, local_today};
 use crate::icons::Direction;
 use crate::theme::{R_BADGE, R_BUD, R_CARD, R_DAYCARD};
@@ -41,7 +42,11 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
         app,
         frame,
         area,
-        &first.month.to_string(),
+        (
+            NumberPlace::Calendar,
+            first.month as usize,
+            i64::from(first.year) * 12 + i64::from(first.month),
+        ),
         "月",
         &first.year.to_string(),
     );

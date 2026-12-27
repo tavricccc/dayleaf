@@ -118,6 +118,11 @@ h1, h2, h3, p { margin: 0; font-weight: 400; }
   color: var(--ink);
   text-decoration: none;
 }
+.digit { position: relative; display: inline-block; }
+.digit > span { display: inline-block; animation: digit-in 460ms cubic-bezier(0.2, 0.9, 0.25, 1) calc(var(--at) * 40ms) backwards; }
+.digit > .digit-out { position: absolute; inset: 0 auto auto 0; animation: digit-out 300ms ease-in calc(var(--at) * 40ms) both; }
+@keyframes digit-in { from { transform: translateY(calc(var(--roll) * 0.5em)) scale(0.8); opacity: 0; filter: blur(5px); } }
+@keyframes digit-out { to { transform: translateY(calc(var(--roll) * -0.5em)) scale(0.8); opacity: 0; filter: blur(5px); } }
 .head-side { font-size: 16px; line-height: 1.45; margin-bottom: -5px; }
 .head-side p + p { margin-top: 0; }
 .head-title { font-size: 26px; font-weight: 400; line-height: 1.3; letter-spacing: -0.02em; }

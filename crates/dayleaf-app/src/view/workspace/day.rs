@@ -7,6 +7,7 @@ use dayleaf_markdown::daily::DateKey;
 use dayleaf_render::{FontKind, Frame, Rect};
 
 use crate::app::App;
+use crate::app::animation::NumberPlace;
 use crate::app::workspace::writing::{DayViewHits, active_diary_day, local_today};
 use crate::theme::RADIUS_ROW;
 use crate::view::writing::page::{
@@ -31,7 +32,11 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
         app,
         frame,
         area,
-        &day.day.to_string(),
+        (
+            NumberPlace::Day,
+            day.day as usize,
+            (i64::from(day.year) * 12 + i64::from(day.month)) * 31 + i64::from(day.day),
+        ),
         &format!("{}月", day.month),
         day.weekday_zh_tw(),
     );
