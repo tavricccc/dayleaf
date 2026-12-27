@@ -565,16 +565,11 @@ impl CardBrush<'_> {
         let label_h = 44.0;
         let body = Rect::new(rect.x, rect.y, rect.w, (rect.h - label_h).max(40.0));
 
-        // Subtle soft shadow under the folder.
-        let shadow_alpha = if dark { 0.45 } else { 0.07 };
-        let sh = Rect::new(body.x, body.y + 8.0, body.w, (body.h - 2.0).max(1.0));
-        frame.rounded(sh, Color::hex(0x000000).alpha(shadow_alpha), R_FOLDER);
-
-        // Back plate + left tab.
+        // Back plate + left tab with soft blurred paper shadow.
         let tab = Rect::new(body.x, body.y + 4.0, (body.w * 0.40).max(44.0), 18.0);
         let back = Rect::new(body.x, body.y + 12.0, body.w, (body.h - 12.0).max(20.0));
+        draw_card(frame, p, back, R_FOLDER.into(), folder_bg);
         frame.rect_clipped(tab, folder_bg, R_FOLDER, self.clip);
-        frame.rect_clipped(back, folder_bg, R_FOLDER, self.clip);
 
         // Two peeking paper sheets inside the folder.
         let p2 = Rect::new(
@@ -673,19 +668,8 @@ impl CardBrush<'_> {
         let label_h = 44.0;
         let sheet = Rect::new(rect.x, rect.y, rect.w, (rect.h - label_h).max(40.0));
 
-        // Two-layer soft shadow matching spec: 0 1px 2px 5% + 0 8px 24px 8%.
-        let sh1_a = if dark { 0.40 } else { 0.05 };
-        let sh2_a = if dark { 0.50 } else { 0.08 };
-        frame.rounded(
-            Rect::new(sheet.x, sheet.y + 1.0, sheet.w, sheet.h),
-            Color::hex(0x000000).alpha(sh1_a),
-            R_CARD,
-        );
-        frame.rounded(
-            Rect::new(sheet.x, sheet.y + 6.0, sheet.w, sheet.h),
-            Color::hex(0x000000).alpha(sh2_a),
-            R_CARD,
-        );
+        // Soft blurred paper shadow matching the plus button and add panel.
+        draw_card(frame, p, sheet, R_CARD.into(), paper_bg);
 
         // Paper sheet + thin edge.
         frame.rect_clipped(sheet, paper_bg, R_CARD, clip);

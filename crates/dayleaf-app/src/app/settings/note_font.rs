@@ -78,12 +78,7 @@ pub(crate) fn resolve_note_font_specs(configured: Option<&str>) -> Vec<FontSpec>
             FontSpec::Name("Microsoft JhengHei UI".to_owned()),
         ];
     }
-    let bundled = if id == BUILTIN_NOTE_FONT_ID {
-        Some((
-            "ResourceHanRoundedTW-Regular.ttf",
-            "Resource Han Rounded TW",
-        ))
-    } else if id.eq_ignore_ascii_case(SWEI_NOTE_FONT_ID) {
+    let bundled = if id == BUILTIN_NOTE_FONT_ID || id.eq_ignore_ascii_case(SWEI_NOTE_FONT_ID) {
         Some(("SweiInter-Regular.ttf", SWEI_NOTE_FONT_ID))
     } else {
         None
@@ -114,7 +109,7 @@ mod tests {
         assert_eq!(named, vec![FontSpec::Name("Noto Serif TC".to_owned())]);
 
         for (id, file) in [
-            (BUILTIN_NOTE_FONT_ID, "ResourceHanRoundedTW-Regular.ttf"),
+            (BUILTIN_NOTE_FONT_ID, "SweiInter-Regular.ttf"),
             (SWEI_NOTE_FONT_ID, "SweiInter-Regular.ttf"),
         ] {
             let specs = resolve_note_font_specs(Some(id));
