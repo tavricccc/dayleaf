@@ -350,7 +350,9 @@ struct NoteScreen: View {
                 FloatingBar(maxWidth: PageMetrics.widest) {
                     if state.canUndo || state.canRedo { UndoButtons(editor: editor).transition(.opacity) }
                 } trailing: {
-                    Menu { insertions } label: { InsertLabel() }.accessibilityLabel("新增")
+                    Menu { insertions } label: { InsertLabel() }
+                        .accessibilityLabel("新增")
+                        .accessibilityIdentifier("note-insert")
                 }
                 .transition(.opacity)
             }

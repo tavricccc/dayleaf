@@ -225,13 +225,17 @@ final class NoteTests: FlowTestCase {
         XCTAssertTrue(app.buttons["會議記錄"].firstMatch.waitForExistence(timeout: 20))
         for _ in 0..<4 {
             openNote("格式總覽")
+            XCTAssertTrue(app.buttons["note-insert"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["add"].exists)
             app.textViews["editor"].coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)).tap()
             XCTAssertTrue(app.buttons["收起鍵盤"].waitForExistence(timeout: 5))
             back()
             XCTAssertTrue(app.buttons["日曆"].firstMatch.waitForExistence(timeout: 5))
             settle()
             XCTAssertFalse(app.buttons["收起鍵盤"].exists)
-            XCTAssertFalse(app.buttons["新增"].exists)
+            XCTAssertFalse(app.buttons["note-insert"].exists)
+            XCTAssertTrue(app.buttons["add"].isHittable)
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == '新增'")).count, 1)
         }
         capture("140-no-bars-left")
     }
