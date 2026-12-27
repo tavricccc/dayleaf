@@ -104,9 +104,6 @@ struct WeekStrip: View {
             )
         }
         .frame(height: Self.height)
-        .padding(.horizontal, isWide ? 24 : 20)
-        .padding(.bottom, 6)
-        .background { theme.editorBg.color }
         .sensoryFeedback(.selection, trigger: current)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("本月節奏")
@@ -118,5 +115,9 @@ struct WeekStrip: View {
             }
         }
         .accessibilityIdentifier("week")
+        // The adjustable element spans exactly the tappable days, excluding the margins.
+        .padding(.horizontal, isWide ? 24 : 20)
+        .padding(.bottom, 6)
+        .background { theme.editorBg.color }
     }
 }
