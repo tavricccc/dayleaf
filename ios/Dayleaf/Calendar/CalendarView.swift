@@ -118,6 +118,7 @@ struct CalendarView: View {
 struct MonthFacts {
     /// How the diary of a day begins.
     private(set) var excerpts: [Date: String] = [:]
+    private(set) var characters: [Date: Int] = [:]
     private(set) var todos: [Date: [Todo]] = [:]
     let written: Set<Date>
 
@@ -125,7 +126,11 @@ struct MonthFacts {
     init(_ library: Library) {
         written = library.writtenDays
         for note in library.notes {
-            if let day = Day.date(of: note.id) { excerpts[day] = note.excerpt.replacing("\n", with: " ") }
+            if let day = Day.date(of: note.id) {
+                let text = note.excerpt.replacing("\n", with: " ")
+                excerpts[day] = text
+                characters[day] = max(characters[day] ?? 0, text.count)
+            }
         }
         for todo in library.todos {
             if let day = todo.day { todos[Day.start(of: day), default: []].append(todo) }
@@ -135,18 +140,27 @@ struct MonthFacts {
     }
 
     func open(on day: Date) -> Int { todos[day, default: []].count(where: { !$0.isDone }) }
+
+    /// Width of the 2 pt line below a day number in the calendar.
+    func barWidth(for day: Date) -> CGFloat? {
+        let count = characters[day] ?? 0
+        if count > 0 {
+            return 5 + 19 * sqrt(min(CGFloat(count), 800) / 800)
+        }
+        return written.contains(day) ? 10 : nil
+    }
 }
 
 private struct MonthGrid: View {
-    static let spacing: CGFloat = 4
+    static let spacing: CGFloat = 0
     static let margin: CGFloat = 12
-    private static let cell: CGFloat = 58
+    private static let cell: CGFloat = 52
 
-    static func height(weeks: Int) -> CGFloat { CGFloat(weeks) * (cell + spacing) - spacing }
+    static func height(weeks: Int) -> CGFloat { CGFloat(weeks) * cell }
 
     let month: Date
     let facts: MonthFacts
-    /// The day that is summed up below; `nil` where the cells say it all.
+    /// The day that is summed up below; `nil` where the rows say it all.
     let chosen: Date?
     let tap: (Date) -> Void
     @Environment(\.theme) private var theme
@@ -154,15 +168,20 @@ private struct MonthGrid: View {
     private var isWide: Bool { chosen == nil }
 
     var body: some View {
-        VStack(spacing: isWide ? 7 : Self.spacing) {
-            ForEach(Day.weeks(ofMonth: month), id: \.first) { week in
-                HStack(spacing: isWide ? 7 : Self.spacing) {
-                    ForEach(week, id: \.self, content: cell)
+        let weeks = Day.weeks(ofMonth: month)
+        VStack(spacing: 0) {
+            ForEach(Array(weeks.enumerated()), id: \.element.first) { index, week in
+                VStack(spacing: 0) {
+                    if isWide && index > 0 {
+                        Rectangle().fill(theme.line).frame(height: 1)
+                    }
+                    HStack(spacing: 0) {
+                        ForEach(week, id: \.self, content: cell)
+                    }
+                    .frame(height: isWide ? nil : Self.cell)
                 }
-                .frame(height: isWide ? nil : Self.cell)
             }
         }
-        // The cells are as large as they can be.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, Self.margin)
         .padding(.bottom, isWide ? 6 : 0)
@@ -171,67 +190,86 @@ private struct MonthGrid: View {
     private func cell(_ day: Date) -> some View {
         let isToday = Day.isSame(day, .now)
         let isChosen = chosen.map { Day.isSame($0, day) } == true
+        let isCurrent = isWide ? isToday : isChosen
         let isWritten = facts.written.contains(day)
+        let bar = facts.barWidth(for: day)
         let open = facts.open(on: day)
+        let inMonth = Day.startOfMonth(of: day) == Day.startOfMonth(of: month)
         return Button { tap(day) } label: {
             Group {
                 if isWide {
                     VStack(alignment: .leading, spacing: 5) {
-                        number(of: day, isToday: isToday)
+                        HStack(alignment: .top, spacing: 4) {
+                            number(of: day, isCurrent: isCurrent, bar: bar)
+                            if open > 0 {
+                                Circle().fill(theme.accent.fill.color)
+                                    .frame(width: 4.5, height: 4.5)
+                                    .padding(.top, 3)
+                            }
+                            Spacer(minLength: 0)
+                        }
                         contents(of: day)
                     }
-                    .padding(10)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 6)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .clipped()
                 } else {
-                    number(of: day, isToday: isToday)
+                    number(of: day, isCurrent: isCurrent, bar: bar)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .overlay(alignment: .bottom) {
+                        .overlay(alignment: .topTrailing) {
                             if open > 0 {
-                                Leaf.dot(5).fill(theme.accent.fill.color).frame(width: 5, height: 5).padding(.bottom, 6)
+                                Circle().fill(theme.accent.fill.color)
+                                    .frame(width: 4.5, height: 4.5)
+                                    .padding(.top, 10)
+                                    .padding(.trailing, 8)
                             }
                         }
                 }
             }
-            .background(isWritten ? theme.accent.soft.color : theme.panel, in: Leaf.day)
-            .overlay { if isChosen { Leaf.day.strokeBorder(theme.accent.fill.color, lineWidth: 2) } }
             .contentShape(.rect)
         }
         .buttonStyle(PressStyle())
-        .contentShape(.hoverEffect, Leaf.day)
-        .hoverEffect(.highlight)
-        .opacity(Day.startOfMonth(of: day) == Day.startOfMonth(of: month) ? 1 : 0.45)
+        .opacity(inMonth ? 1 : 0.35)
         .accessibilityLabel(Day.title(of: day))
         .accessibilityValue([isWritten ? "寫過" : nil, open > 0 ? "\(open) 件待辦" : nil].compactMap { $0 }.joined(separator: "，"))
         .accessibilityHint(isWide || isChosen ? "打開這一天" : "")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
-    private func number(of day: Date, isToday: Bool) -> some View {
-        Text(Day.number(of: day).formatted()).interfaceFont(16, bold: true)
-            .foregroundStyle(isToday ? theme.accent.onFill.color : theme.text.color)
-            .padding(.horizontal, 5)
-            .frame(minWidth: 27, minHeight: 25)
-            .background { if isToday { Leaf.small.fill(theme.accent.fill.color) } }
-            .padding(.leading, isWide ? -5 : 0)
+    private func number(of day: Date, isCurrent: Bool, bar: CGFloat?) -> some View {
+        VStack(spacing: 3) {
+            Text(Day.number(of: day).formatted())
+                .font(.system(size: 16, weight: isCurrent ? .medium : .light))
+                .monospacedDigit()
+                .foregroundStyle(isCurrent ? theme.accent.text.color : theme.text.color)
+            if let bar {
+                Capsule()
+                    .fill(isCurrent ? theme.accent.fill.color : theme.accentQuiet)
+                    .frame(width: bar, height: 2)
+            } else {
+                Color.clear.frame(width: 5, height: 2)
+            }
+        }
     }
 
     @ViewBuilder private func contents(of day: Date) -> some View {
         if let excerpt = facts.excerpts[day], !excerpt.isEmpty {
-            Text(excerpt).lineLimit(2).interfaceFont(13, style: .footnote).foregroundStyle(theme.textMuted.color)
+            Text(excerpt).lineLimit(2).interfaceFont(12, style: .footnote).foregroundStyle(theme.textMuted.color)
                 .multilineTextAlignment(.leading)
         }
-        ForEach(facts.todos[day, default: []].prefix(3)) { todo in
-            HStack(spacing: 6) {
-                Leaf.dot(7).fill(todo.isDone ? theme.textDim.color : theme.accent.fill.color).frame(width: 7, height: 7)
-                Text(todo.text).lineLimit(1).interfaceFont(13, style: .footnote)
-                    .foregroundStyle(todo.isDone ? theme.textDim.color : theme.text.color)
+        ForEach(facts.todos[day, default: []].prefix(2)) { todo in
+            HStack(spacing: 5) {
+                Circle().fill(todo.isDone ? theme.accent.fill.color : theme.faint)
+                    .frame(width: 5, height: 5)
+                Text(todo.text).lineLimit(1).interfaceFont(12, style: .footnote)
+                    .foregroundStyle(todo.isDone ? theme.textMuted.color : theme.text.color)
             }
         }
     }
 }
 
-/// The day chosen in the month: how its diary begins, and its tasks.
+/// The day chosen in the month: how its diary begins, and its tasks, under a hairline without a date title.
 private struct DaySummary: View {
     let day: Date
     let facts: MonthFacts
@@ -240,17 +278,17 @@ private struct DaySummary: View {
 
     var body: some View {
         let excerpt = facts.excerpts[day] ?? library.thoughts(on: day).map(\.plainText).joined(separator: " ")
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
+            Rectangle().fill(theme.line).frame(height: 1)
+                .padding(.horizontal, PageMetrics.padding)
             Button { library.open(day: day) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(Day.title(of: day)).interfaceFont(16, bold: true).foregroundStyle(theme.text.color)
-                    Text(excerpt.isEmpty ? "還沒寫日記" : excerpt).lineLimit(2)
-                        .interfaceFont(14, style: .subheadline).foregroundStyle(theme.textMuted.color)
-                        .multilineTextAlignment(.leading)
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .padding(.horizontal, TodoRow.boxEdge)
-                .contentShape(.rect)
+                Text(excerpt.isEmpty ? "還沒寫日記" : excerpt).lineLimit(2)
+                    .interfaceFont(14, style: .subheadline)
+                    .foregroundStyle(excerpt.isEmpty ? theme.textMuted.color : theme.text.color)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                    .padding(.horizontal, TodoRow.boxEdge)
+                    .contentShape(.rect)
             }
             .buttonStyle(PressStyle(scale: 0.985))
             .accessibilityHint("打開這一天")
