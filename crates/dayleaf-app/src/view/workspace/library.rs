@@ -568,7 +568,7 @@ impl CardBrush<'_> {
         // Back plate + left tab with soft blurred paper shadow.
         let tab = Rect::new(body.x, body.y + 4.0, (body.w * 0.40).max(44.0), 18.0);
         let back = Rect::new(body.x, body.y + 12.0, body.w, (body.h - 12.0).max(20.0));
-        draw_card(frame, p, back, R_FOLDER.into(), folder_bg);
+        draw_card(frame, p, back, R_FOLDER, folder_bg);
         frame.rect_clipped(tab, folder_bg, R_FOLDER, self.clip);
 
         // Two peeking paper sheets inside the folder.
@@ -669,7 +669,7 @@ impl CardBrush<'_> {
         let sheet = Rect::new(rect.x, rect.y, rect.w, (rect.h - label_h).max(40.0));
 
         // Soft blurred paper shadow matching the plus button and add panel.
-        draw_card(frame, p, sheet, R_CARD.into(), paper_bg);
+        draw_card(frame, p, sheet, R_CARD, paper_bg);
 
         // Paper sheet + thin edge.
         frame.rect_clipped(sheet, paper_bg, R_CARD, clip);

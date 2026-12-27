@@ -37,6 +37,7 @@ const PREVIEW_TABLE_COLUMNS: usize = 6;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub(crate) enum LibraryTarget {
+    #[allow(dead_code)]
     CreateNote,
     Root,
     /// The folder that holds the one on screen.
