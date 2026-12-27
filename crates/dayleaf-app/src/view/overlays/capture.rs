@@ -140,7 +140,7 @@ pub(crate) fn draw_plus_button(app: &mut App, frame: &mut Frame<'_>) {
     let btn = if app.layout.tabs.h > 0.0 {
         Rect::new(
             (page.right() - 16.0 - PLUS_SIZE).round(),
-            (app.layout.tabs.bottom() - 14.0 - PLUS_SIZE)
+            (app.layout.tabs.bottom() - 20.0 - PLUS_SIZE)
                 .max(app.layout.tabs.y)
                 .round(),
             PLUS_SIZE,

@@ -22,7 +22,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     let capsule_w = (area.w - 16.0 - 16.0 - 12.0 - PLUS_SLOT).max(160.0);
     let capsule = Rect::new(
         area.x + 16.0,
-        (area.bottom() - 14.0 - CAPSULE_H).max(area.y),
+        (area.bottom() - 20.0 - CAPSULE_H).max(area.y),
         capsule_w,
         CAPSULE_H,
     );
