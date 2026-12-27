@@ -5,7 +5,7 @@ in a browser (light and dark): `phone.html`, `phone-notes-add.html` (the panel o
 notes) and `desktop.html`. Their CSS has the exact values. When this text and a mock differ, the mock wins.
 
 Minimal and elegant. One flat ground, one large thin number on each screen, thin lines, much space, and
-the user's words. Colour only where it means something. What floats is glass; what can be picked up is paper
+the user's words. Colour only where it means something. What floats is glass on iOS and paper elsewhere; what can be picked up is paper
 with a soft shadow. Nothing else has a surface.
 
 ## Never
@@ -46,9 +46,8 @@ The tab capsule, the plus button, the add panel, and bars and buttons that float
 - iOS 26 and later: the real Liquid Glass (`glassEffect(.regular.interactive())` in one `GlassEffectContainer`,
   so capsule and plus button belong together, and the plus button morphs into the panel with `glassEffectID`).
   Before iOS 26: `.ultraThinMaterial` with the glass edge and shadow.
-- Web: `backdrop-filter: blur(24px) saturate(180%)`, the ground at 72%, a 1 px glass edge and a light inner
-  edge at the top. Solid when the browser lacks it or the user reduces transparency.
-- Windows: the same look, with a real blur of what is behind when the renderer can do it cheaply, else 92% solid.
+- Windows and web: no glass, no blur, no translucency. The same things are solid paper with the thin edge and
+  the shadow of glass.
 
 ## Shapes
 
