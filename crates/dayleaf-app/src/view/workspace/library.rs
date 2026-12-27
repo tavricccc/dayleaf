@@ -544,38 +544,111 @@ impl CardBrush<'_> {
         icon: crate::app::workspace::writing::FolderIcon,
         takes: bool,
     ) {
-        let (fill, ink, quiet) = if takes {
-            (accent.fill, accent.on_fill, accent.on_fill)
+        let p = self.p;
+        let dark = p.dark;
+        let folder_bg = if dark {
+            Color::hex(0x1D201E)
         } else {
-            (accent.soft, accent.text, self.p.text_muted)
+            Color::hex(0xF3F4F2)
         };
-        frame.rect_clipped(rect, fill, R_FOLDER, self.clip);
-        if self.hot && !takes {
-            frame.rect_clipped(rect, self.p.ink_wash(), R_FOLDER, self.clip);
-        }
-        let middle = center(rect).1;
-        let mut x = rect.x + CHIP_PAD;
-        let at = (x + CHIP_ICON * 0.5, middle);
-        icons::ui(frame, icon.ui_icon(), at, CHIP_ICON, ink, self.clip);
-        x += CHIP_ICON + 9.0;
-        let count = count.map(|n| n.to_string()).unwrap_or_default();
-        let count_w = frame.measure(FontKind::Ui, SMALL, &count);
-        let end = rect.right() - CHIP_PAD - count_w;
-        let gap = if count.is_empty() { 0.0 } else { 6.0 };
-        let name = truncate_to_width(frame, FontKind::Ui, TEXT, name, end - gap - x);
-        frame.text(FontKind::Ui, TEXT, x, middle + 5.4, &name, ink, self.clip);
-        frame.text(
-            FontKind::Ui,
-            SMALL,
-            end,
-            middle + 5.0,
-            &count,
-            quiet,
+        let paper_bg = if dark {
+            Color::hex(0x161817)
+        } else {
+            Color::hex(0xFFFFFF)
+        };
+        let edge = if dark {
+            Color::hex(0xFFFFFF).alpha(0.08)
+        } else {
+            Color::hex(0x000000).alpha(0.07)
+        };
+        let lift = if self.hot || takes { -4.0 } else { 0.0 };
+        let label_h = 44.0;
+        let body = Rect::new(rect.x, rect.y, rect.w, (rect.h - label_h).max(40.0));
+
+        // Subtle soft shadow under the folder.
+        let shadow_alpha = if dark { 0.45 } else { 0.07 };
+        let sh = Rect::new(body.x, body.y + 8.0, body.w, (body.h - 2.0).max(1.0));
+        frame.rounded(sh, Color::hex(0x000000).alpha(shadow_alpha), R_FOLDER);
+
+        // Back plate + left tab.
+        let tab = Rect::new(body.x, body.y + 4.0, (body.w * 0.40).max(44.0), 18.0);
+        let back = Rect::new(body.x, body.y + 12.0, body.w, (body.h - 12.0).max(20.0));
+        frame.rect_clipped(tab, folder_bg, R_FOLDER, self.clip);
+        frame.rect_clipped(back, folder_bg, R_FOLDER, self.clip);
+
+        // Two peeking paper sheets inside the folder.
+        let p2 = Rect::new(
+            body.x + 20.0,
+            body.y + 16.0 + lift,
+            (body.w - 40.0).max(10.0),
+            (body.h - 24.0).max(10.0),
+        );
+        let p1 = Rect::new(
+            body.x + 12.0,
+            body.y + 24.0 + lift * 0.6,
+            (body.w - 24.0).max(10.0),
+            (body.h - 32.0).max(10.0),
+        );
+        frame.rect_clipped(p2, paper_bg, R_CARD, self.clip);
+        frame.rect_clipped(p1, paper_bg, R_CARD, self.clip);
+        let p1_edge = dayleaf_render::rounded_outline(p1.x, p1.y, p1.w, p1.h, R_CARD);
+        frame.stroke(&p1_edge, 1.0, edge, self.clip);
+
+        // Front flap.
+        let front_y = body.y + (body.h * 0.36).max(24.0);
+        let front = Rect::new(body.x, front_y, body.w, (body.bottom() - front_y).max(16.0));
+        frame.rect_clipped(front, folder_bg, R_FOLDER, self.clip);
+        let front_edge =
+            dayleaf_render::rounded_outline(front.x, front.y, front.w, front.h, R_FOLDER);
+        frame.stroke(
+            &front_edge,
+            1.0,
+            if takes { accent.fill } else { edge },
             self.clip,
         );
+
+        // Draw the user's chosen folder icon quietly inside the front flap.
+        icons::ui(
+            frame,
+            icon.ui_icon(),
+            (front.x + 22.0, front.y + front.h * 0.5),
+            16.0,
+            if takes {
+                accent.fill
+            } else {
+                p.text_muted.alpha(0.75)
+            },
+            self.clip,
+        );
+
+        // Name (15) and count (13 soft) below the folder.
+        let label_y = body.bottom() + 20.0;
+        let name = truncate_to_width(frame, FontKind::Ui, 15.0, name, rect.w);
+        frame.text(
+            FontKind::Ui,
+            15.0,
+            rect.x,
+            label_y,
+            &name,
+            p.text,
+            self.clip,
+        );
+        if let Some(n) = count {
+            frame.text(
+                FontKind::Ui,
+                13.0,
+                rect.x,
+                label_y + 18.0,
+                &n.to_string(),
+                p.text_muted,
+                self.clip,
+            );
+        }
+        let _ = (CHIP_ICON, CHIP_PAD);
     }
 
-    /// Draw a note, or another file, as its name, what is in it, and when it was changed.
+    /// Draw a note as a paper sheet with a soft visible shadow, text fading at the foot,
+    /// and its name (15) and date (13 soft) below the sheet.
     fn note(
         &self,
         frame: &mut Frame<'_>,
@@ -586,18 +659,45 @@ impl CardBrush<'_> {
         wave: f32,
     ) {
         let (p, clip) = (self.p, self.clip);
-        frame.rect_clipped(rect, p.paper_tokens().card_bg, R_CARD, clip);
-        if self.hot {
-            frame.rect_clipped(rect, p.ink_wash(), R_CARD, clip);
-        }
-        let (name, words) = card_words(card, today);
-        let (x, w) = (rect.x + CARD_PAD, (rect.w - 2.0 * CARD_PAD).max(0.0));
-        let name = truncate_to_width(frame, FontKind::Ui, 16.0, &name, w);
-        bold_text(frame, 16.0, x, rect.y + 33.0, &name, p.text, clip);
-        let foot = rect.bottom() - 17.0;
-        frame.text(FontKind::Ui, SMALL, x, foot, &words, p.text_muted, clip);
+        let dark = p.dark;
+        let paper_bg = if dark {
+            Color::hex(0x161817)
+        } else {
+            Color::hex(0xFFFFFF)
+        };
+        let edge = if dark {
+            Color::hex(0xFFFFFF).alpha(0.08)
+        } else {
+            Color::hex(0x000000).alpha(0.07)
+        };
+        let label_h = 44.0;
+        let sheet = Rect::new(rect.x, rect.y, rect.w, (rect.h - label_h).max(40.0));
 
-        let inside = Rect::new(x, rect.y + 44.0, w, LINE * 4.0);
+        // Two-layer soft shadow matching spec: 0 1px 2px 5% + 0 8px 24px 8%.
+        let sh1_a = if dark { 0.40 } else { 0.05 };
+        let sh2_a = if dark { 0.50 } else { 0.08 };
+        frame.rounded(
+            Rect::new(sheet.x, sheet.y + 1.0, sheet.w, sheet.h),
+            Color::hex(0x000000).alpha(sh1_a),
+            R_CARD,
+        );
+        frame.rounded(
+            Rect::new(sheet.x, sheet.y + 6.0, sheet.w, sheet.h),
+            Color::hex(0x000000).alpha(sh2_a),
+            R_CARD,
+        );
+
+        // Paper sheet + thin edge.
+        frame.rect_clipped(sheet, paper_bg, R_CARD, clip);
+        if self.hot {
+            frame.rect_clipped(sheet, p.ink_wash(), R_CARD, clip);
+        }
+        let outline = dayleaf_render::rounded_outline(sheet.x, sheet.y, sheet.w, sheet.h, R_CARD);
+        frame.stroke(&outline, 1.0, edge, clip);
+
+        let (name, words) = card_words(card, today);
+        let (x, w) = (sheet.x + 14.0, (sheet.w - 28.0).max(0.0));
+        let inside = Rect::new(x, sheet.y + 14.0, w, (sheet.h - 24.0).max(0.0));
         match (&card.content, picture) {
             (CardContent::Note(lines), _) => self.excerpt(frame, inside, lines, &card.name),
             (CardContent::TodayDiary(_), _) => {
@@ -627,6 +727,21 @@ impl CardBrush<'_> {
             (_, Some(AttachmentPreview::Json(excerpt))) => self.json(frame, inside, excerpt),
             _ => {}
         }
+
+        // Name (15) and date (13 soft) below the sheet.
+        let label_y = sheet.bottom() + 20.0;
+        let name = truncate_to_width(frame, FontKind::Ui, 15.0, &name, rect.w);
+        frame.text(FontKind::Ui, 15.0, rect.x, label_y, &name, p.text, clip);
+        frame.text(
+            FontKind::Ui,
+            13.0,
+            rect.x,
+            label_y + 18.0,
+            &words,
+            p.text_muted,
+            clip,
+        );
+        let _ = CARD_PAD;
     }
 
     /// Draw the first four lines of a note; the last one fades when there is more.
@@ -680,10 +795,15 @@ impl CardBrush<'_> {
             (area.right(), bottom),
             (area.x, bottom),
         ];
-        let ground = if self.hot {
-            over(self.p.paper_tokens().card_bg, self.p.ink_wash())
+        let paper_bg = if self.p.dark {
+            Color::hex(0x161817)
         } else {
-            self.p.paper_tokens().card_bg
+            Color::hex(0xFFFFFF)
+        };
+        let ground = if self.hot {
+            over(paper_bg, self.p.ink_wash())
+        } else {
+            paper_bg
         };
         frame.polygon_gradient(&corners, (top, ground.alpha(0.0)), (bottom, ground), clip);
     }
