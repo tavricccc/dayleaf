@@ -96,7 +96,15 @@ impl HeadTools {
         } else {
             app.palette.text_muted
         };
-        frame.text(FontKind::Ui, SMALL, rect.x + 6.0, rect.y + 20.5, title, color, rect);
+        frame.text(
+            FontKind::Ui,
+            SMALL,
+            rect.x + 6.0,
+            rect.y + 20.5,
+            title,
+            color,
+            rect,
+        );
         rect
     }
 }
