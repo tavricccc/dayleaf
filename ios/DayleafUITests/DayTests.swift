@@ -3,16 +3,33 @@ import XCTest
 /// Today, the calendar, tasks and thoughts.
 final class DayTests: FlowTestCase {
     private var diary: String { app.textViews["editor"].firstMatch.value as? String ?? "" }
-    private var entry: XCUIElement { app.textFields["entry"].firstMatch }
+    private var entry: XCUIElement { part("entry") }
     private var week: XCUIElement { part("week") }
 
-    /// A day of this week as it is called on screen, not too close to today.
+    private var target: Date {
+        let calendar = Calendar.current
+        let offset = calendar.component(.day, from: .now) > 15 ? -5 : 5
+        return calendar.date(byAdding: .day, value: offset, to: .now)!
+    }
+
+    private func pickDay() {
+        let calendar = Calendar.current
+        let count = calendar.range(of: .day, in: .month, for: target)!.count
+        let x = (CGFloat(calendar.component(.day, from: target)) - 0.5) / CGFloat(count)
+        week.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+    }
+
+    private func startTask() {
+        main("新增").tap()
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        app.buttons["待辦"].firstMatch.tap()
+    }
+
     private var otherDay: String {
         let names = DateFormatter()
         names.locale = Locale(identifier: "zh_Hant_TW")
         names.dateFormat = "M月d日 EEEE"
-        let isLateInTheWeek = Calendar.current.component(.weekday, from: .now) > 5
-        return names.string(from: .now.addingTimeInterval(isLateInTheWeek ? -2 * 86_400 : 2 * 86_400))
+        return names.string(from: target)
     }
 
     private func thought(_ text: String) -> XCUIElement {
@@ -45,21 +62,25 @@ final class DayTests: FlowTestCase {
         XCTAssertTrue(app.buttons["打開筆記"].waitForNonExistence(timeout: 5))
         settle()
 
+        startTask()
         write("pack the bag")
         capture("92-task-for-today")
         app.buttons["加入"].tap()
         XCTAssertTrue(app.buttons["pack the bag"].waitForExistence(timeout: 5))
         // It says which day it understood, and where the task went.
+        startTask()
         write("call back 明天")
         XCTAssertEqual(app.staticTexts["entryDay"].label, "明天")
         capture("93-another-day")
         app.typeText("\n")
-        XCTAssertTrue(app.staticTexts["已加到明天"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["call back"].exists)
-        // Return in the empty line puts the keyboard away.
-        app.typeText("\n")
         settle()
-        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        XCTAssertTrue(entry.exists && app.keyboards.firstMatch.exists)
+        at(0.2).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["call back"].exists)
+        go(to: "待辦")
+        XCTAssertTrue(app.buttons["call back"].waitForExistence(timeout: 5))
+        go(to: "今天")
 
         tapDiary()
         capture("94-writing-today")
@@ -67,7 +88,7 @@ final class DayTests: FlowTestCase {
         hideKeyboard()
 
         // The other days take the place of this one.
-        week.buttons[otherDay].tap()
+        pickDay()
         settle()
         XCTAssertEqual(app.buttons["day"].label, otherDay)
         XCTAssertEqual(diary, "")
@@ -87,7 +108,7 @@ final class DayTests: FlowTestCase {
 
     func testCalendar() throws {
         launch(place: "今天")
-        week.buttons[otherDay].tap()
+        pickDay()
         settle()
         tapDiary()
         app.typeText("a walk")
@@ -137,11 +158,13 @@ final class DayTests: FlowTestCase {
         app.buttons["全部"].tap()
 
         // Return goes on with the next task.
+        main("新增").tap()
         write("water the plants #home\nread\n")
         app.typeText("call back 明天\n")
         settle()
         capture("104-added")
-        app.typeText("\n")
+        XCTAssertTrue(entry.exists && app.keyboards.firstMatch.exists)
+        at(0.2).tap()
         settle()
         for task in ["water the plants", "read", "call back"] {
             for _ in 0..<4 where !app.buttons[task].exists { app.swipeUp() }
@@ -191,8 +214,8 @@ final class DayTests: FlowTestCase {
         let changed = thought("a good idea indeed")
         XCTAssertTrue(changed.waitForExistence(timeout: 5))
         settle()
-        // The entry line floats over the end of the page.
-        for _ in 0..<3 where changed.frame.maxY > entry.frame.minY - 24 { app.swipeUp() }
+        // The tab bar floats over the end of the page.
+        for _ in 0..<3 where changed.frame.maxY > part("tabs").frame.minY - 24 { app.swipeUp() }
         settle()
         changed.press(forDuration: 1)
         settle()

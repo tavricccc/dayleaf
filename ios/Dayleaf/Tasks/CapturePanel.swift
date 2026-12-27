@@ -58,6 +58,7 @@ private struct Panel: View {
                 .focused($isWriting)
                 .padding(.horizontal, 10)
                 .accessibilityLabel(capture.title(of: capture.mode))
+                .accessibilityIdentifier("entry")
                 .onChange(of: capture.text) { finishLine(from: $0, to: $1) }
             if capture.mode == .task, let understood = understoodLine, !understood.isEmpty {
                 Text(understood)
