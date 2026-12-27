@@ -53,50 +53,6 @@ pub(crate) fn draw_action_tile(
     });
 }
 
-/// Width of a `SegmentButton`.
-pub(crate) fn measure_segment_button(frame: &mut Frame<'_>, title: &str, count: usize) -> f32 {
-    let mut w = 24.0 + frame.measure(FontKind::Ui, 13.0, title);
-    if count > 0 {
-        let s = count.to_string();
-        w += 5.0 + frame.measure(FontKind::Ui, 12.0, &s);
-    }
-    w.max(44.0)
-}
-
-/// Draw one of a few words to choose from (height 32, `R_CHIP`).
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn draw_segment_button(
-    frame: &mut Frame<'_>,
-    p: &Palette,
-    accent: Accent,
-    rect: Rect,
-    title: &str,
-    count: usize,
-    selected: bool,
-    hovered: bool,
-    clip: Rect,
-) {
-    if selected {
-        frame.rect_clipped(rect, accent.soft, R_CHIP, clip);
-    } else if hovered {
-        frame.rect_clipped(rect, p.ink_wash(), R_CHIP, clip);
-    }
-    let fg = if selected { accent.text } else { p.text_muted };
-    let cy = rect.y + rect.h * 0.5;
-    let mut x = rect.x + 12.0;
-    let total_w = measure_segment_button(frame, title, count);
-    if total_w < rect.w {
-        x = rect.x + (rect.w - (total_w - 24.0)) * 0.5;
-    }
-    frame.text(FontKind::Ui, 13.0, x, cy + 4.5, title, fg, clip);
-    x += frame.measure(FontKind::Ui, 13.0, title);
-    if count > 0 {
-        x += 5.0;
-        let s = count.to_string();
-        frame.text(FontKind::Ui, 12.0, x, cy + 4.0, &s, fg.alpha(0.62), clip);
-    }
-}
-
 /// Measure a `Chip` width (height >= 30, horizontal padding 12).
 pub(crate) fn measure_chip(frame: &mut Frame<'_>, title: &str, has_icon: bool) -> f32 {
     let text_w = frame.measure(FontKind::Ui, 13.0, title);

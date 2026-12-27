@@ -10,8 +10,7 @@ use crate::app::App;
 use crate::app::workspace::writing::{DayViewHits, active_diary_day, local_today};
 use crate::theme::RADIUS_ROW;
 use crate::view::writing::page::{
-    ENTRY_GAP, ENTRY_H, HEAD_H, HeadTools, NARROW, SMALL, TEXT, draw_entry, draw_hero_header,
-    draw_none, margin, week_height,
+    HEAD_H, HeadTools, NARROW, SMALL, TEXT, draw_hero_header, draw_none, margin, week_height,
 };
 use crate::view::writing::todo_row::{BLEED, TodoRows};
 
@@ -118,17 +117,11 @@ fn draw_panel(
         Rect::new(panel.x, panel.y + 8.0, 1.0, (panel.h - 16.0).max(0.0)),
         p.border,
     );
-    let bar = Rect::new(
-        panel.x + ENTRY_GAP,
-        panel.bottom() - ENTRY_GAP - ENTRY_H,
-        panel.w - ENTRY_GAP * 2.0,
-        ENTRY_H,
-    );
     let list = Rect::new(
         panel.x,
         panel.y + 4.0,
         panel.w,
-        (bar.y - 4.0 - panel.y).max(0.0),
+        (panel.bottom() - 4.0 - panel.y).max(0.0),
     );
     let scroll = app.writing.day.panel_scroll;
     let (x, w) = (panel.x + 28.0, panel.w - 48.0);
@@ -173,7 +166,6 @@ fn draw_panel(
         app.request_redraw();
     }
     crate::view::writing::tiles::draw_thumb(frame, &p, list, scroll, max);
-    draw_entry(app, frame, bar);
 }
 
 /// Draw a thought with its time beside it; returns the height of its row.

@@ -138,10 +138,7 @@ fn capture_redesign_screenshots() {
         app.go_writing_area(WritingArea::Calendar);
         shoot(&mut app, &format!("calendar-{theme}"));
         app.go_writing_area(WritingArea::Tasks);
-        app.writing.entry.input.set_text("繳水電費 1/5 #生活");
-        app.focus = crate::app::Focus::Entry;
         shoot(&mut app, &format!("tasks-{theme}"));
-        app.writing.entry.input.set_text("");
         app.go_writing_area(WritingArea::Notes);
         wait_for_library(&mut app);
         shoot(&mut app, &format!("notes-{theme}"));
@@ -369,57 +366,69 @@ fn click(app: &mut App, r: dayleaf_render::Rect) {
 }
 
 #[test]
-fn the_entry_line_keeps_tasks_and_thoughts_where_they_are_written() {
+fn the_add_panel_opens_with_right_segment_and_handles_keys() {
     use crate::app::Focus;
-    let root = build_demo_notebook("entry-line");
+    use crate::app::workspace::writing::capture::CaptureMode;
+    let root = build_demo_notebook("add-panel");
     let today = local_today();
     let mut app = new_demo_app(&root, false);
-    let write = |app: &mut App, text: &str| {
-        app.writing.entry.input.set_text(text);
-        app.send_entry();
-        paint(app);
-    };
-    let inbox = || std::fs::read_to_string(root.join("待辦.md")).unwrap();
+    let inbox = || std::fs::read_to_string(root.join("待辦.md")).unwrap_or_default();
 
-    // On a day, a task is for that day unless its words say another one.
+    // Opening from Today starts on Thoughts.
     app.open_day(today, false);
     paint(&mut app);
-    let bar = app.writing.entry.hits.bar;
-    click(&mut app, bar);
-    assert_eq!(app.focus, Focus::Entry);
-    write(&mut app, "寫信 #家人");
-    assert!(inbox().contains(&format!("寫信 #家人 @{}", today.stamp())));
-    assert!(app.writing.notice.is_none(), "it is on screen");
-    assert_eq!(app.writing.entry.input.text(), "");
-    write(&mut app, "交作業 明天");
-    assert!(inbox().contains(&format!("交作業 @{}", today.add_days(1).stamp())));
-    assert!(app.writing.notice.is_some(), "it went to another day");
+    let plus = app.writing.capture.plus_btn;
+    assert!(plus.w > 0.0);
+    click(&mut app, plus);
+    assert!(app.writing.capture.open);
+    assert_eq!(app.focus, Focus::Capture);
+    assert_eq!(app.writing.capture.mode, CaptureMode::Thoughts);
 
-    // The other kind of line is a thought, and goes to the day that is open.
-    let past = today.add_days(-3);
-    app.open_day(past, false);
-    paint(&mut app);
-    let kind = app.writing.entry.hits.kind;
-    click(&mut app, kind);
-    assert!(app.writing.entry.thought);
-    write(&mut app, "窗邊的位子");
-    assert_eq!(app.writing.index.thoughts_on(past)[0].text, "窗邊的位子");
-    click(&mut app, kind);
+    // Tab cycles Thoughts -> Task -> Note -> Thoughts.
+    app.set_capture_mode(app.writing.capture.mode.next());
+    assert_eq!(app.writing.capture.mode, CaptureMode::Task);
+    app.set_capture_mode(app.writing.capture.mode.next());
+    assert_eq!(app.writing.capture.mode, CaptureMode::Note);
+    app.set_capture_mode(app.writing.capture.mode.next());
+    assert_eq!(app.writing.capture.mode, CaptureMode::Thoughts);
 
-    // Among all tasks there is no day to go by, but the tag that is shown.
+    // Escape closes and keeps draft.
+    app.writing.capture.input.set_text("未送出的草稿");
+    app.close_capture();
+    assert!(!app.writing.capture.open);
+    assert_eq!(app.state.capture_draft, "未送出的草稿");
+
+    // Reopening restores the draft.
+    app.open_capture(None);
+    assert_eq!(app.writing.capture.input.text(), "未送出的草稿");
+    app.writing.capture.input.set_text("");
+    app.close_capture();
+
+    // Opening from Tasks starts on Task, parses date and tag, and stays open on Return.
     app.go_writing_area(WritingArea::Tasks);
-    app.writing.tasks.tag_filter = Some("家人".to_owned());
     paint(&mut app);
-    write(&mut app, "訂蛋糕");
-    assert!(inbox().contains("訂蛋糕 #家人\n"));
+    app.open_capture(None);
+    assert_eq!(app.writing.capture.mode, CaptureMode::Task);
+    app.writing.capture.input.set_text("交作業 明天 #工作");
+    app.send_capture(true);
+    assert!(app.writing.capture.open);
+    assert_eq!(app.writing.capture.input.text(), "");
+    assert!(inbox().contains(&format!("交作業 #工作 @{}", today.add_days(1).stamp())));
+    app.close_capture();
 
-    // Elsewhere there is no line, and the same key opens the panel.
-    app.quick_capture();
-    assert!(app.focus == Focus::Entry && !app.writing.capture.open);
+    // Opening from Notes starts on Note.
+    app.go_writing_area(WritingArea::Notes);
+    wait_for_library(&mut app);
+    app.open_capture(None);
+    assert_eq!(app.writing.capture.mode, CaptureMode::Note);
+    app.close_capture();
+
+    // Opening from Calendar starts on Thoughts.
     app.go_writing_area(WritingArea::Calendar);
     paint(&mut app);
-    app.quick_capture();
-    assert!(app.writing.capture.open);
+    app.open_capture(None);
+    assert_eq!(app.writing.capture.mode, CaptureMode::Thoughts);
+    app.close_capture();
 }
 
 #[test]
@@ -602,10 +611,10 @@ fn day_controls_stay_outside_the_editor_and_take_pointer_input() {
             Some(CursorIcon::Pointer)
         );
     }
-    let field = app.writing.entry.hits.bar;
+    let plus = app.writing.capture.plus_btn;
     assert_eq!(
-        app.writing_cursor(field.right() - 20.0, field.y + 20.0),
-        Some(CursorIcon::Text)
+        app.writing_cursor(plus.x + 10.0, plus.y + 10.0),
+        Some(CursorIcon::Pointer)
     );
     // The diary keeps its own pointer beside them.
     let text = app.layout.editor;
@@ -661,7 +670,7 @@ fn day_shares_tasks_and_wraps_long_thoughts_without_truncation() {
     assert!(app.writing_scroll(panel.x + 20.0, panel.y + 40.0, -10_000.0));
     paint(&mut app);
     let hits = &app.writing.day.hits;
-    assert!(hits.thoughts[0].0.bottom() < app.writing.entry.hits.bar.y);
+    assert!(hits.thoughts[0].0.bottom() < app.layout.day_panel.bottom());
     assert_eq!(hits.links[0].1, "https://example.com");
     assert_eq!(hits.links[1].1, "https://b.dev");
     assert!(hits.links[0].0.right() < hits.links[1].0.x);

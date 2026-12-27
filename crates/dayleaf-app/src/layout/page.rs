@@ -16,8 +16,6 @@ pub(crate) const NARROW: f32 = 600.0;
 const WEEK_H: f32 = 46.0;
 const WEEK_H_NARROW: f32 = 56.0;
 /// Height of the line to write in, and the space around it.
-pub(crate) const ENTRY_H: f32 = 46.0;
-pub(crate) const ENTRY_GAP: f32 = 10.0;
 /// Height of the tabs below the sheet of a narrow window.
 pub(crate) const TABS_H: f32 = 58.0;
 

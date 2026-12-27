@@ -137,14 +137,14 @@ fn several_cursors_and_bookmarks_belong_to_the_source() {
     let mut app = new_demo_app(&root, false);
     let day = local_today();
 
-    // On a day page shown as a note, the key goes to the line to write in and back.
+    // On a day page shown as a note, the key opens the add panel.
     app.open_day(day, false);
     paint(&mut app);
     app.set_preview_mode(PreviewMode::Preview);
     app.focus = Focus::Editor;
     assert!(press(&mut app, &["ctrl", "alt"], KeyCode::Down));
-    assert_eq!(app.focus, Focus::Entry);
-    assert!(press(&mut app, &["ctrl", "alt"], KeyCode::Up));
+    assert_eq!(app.focus, Focus::Capture);
+    app.close_capture();
     assert_eq!(app.focus, Focus::Editor);
     assert!(!app.editor.active().unwrap().has_cursors());
 

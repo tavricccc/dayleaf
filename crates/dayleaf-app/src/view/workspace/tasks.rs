@@ -9,8 +9,7 @@ use crate::app::workspace::writing::{TasksHits, local_today};
 use crate::icons::{self, UiIcon};
 use crate::theme::{PAPER_MAX_WIDTH, RADIUS_ROW};
 use crate::view::writing::page::{
-    ENTRY_GAP, ENTRY_H, HEAD_H, HeadTools, LABEL_H, SMALL, draw_entry, draw_hero_header,
-    draw_label, draw_none, margin,
+    HEAD_H, HeadTools, LABEL_H, SMALL, draw_hero_header, draw_label, draw_none, margin,
 };
 use crate::view::writing::tiles::{draw_chip, draw_thumb, flow_chips, measure_chip};
 use crate::view::writing::todo_row::{BLEED, TodoRows};
@@ -60,17 +59,11 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
 
     let x = area.x + margin(area);
     let w = (area.w - margin(area) * 2.0).clamp(1.0, PAPER_MAX_WIDTH);
-    let bar = Rect::new(
-        x - ENTRY_GAP,
-        area.bottom() - ENTRY_GAP - ENTRY_H - 4.0,
-        w + ENTRY_GAP * 2.0,
-        ENTRY_H,
-    );
     let list = Rect::new(
         area.x,
         area.y + HEAD_H,
         area.w,
-        (bar.y - 8.0 - area.y - HEAD_H).max(0.0),
+        (area.bottom() - 8.0 - area.y - HEAD_H).max(0.0),
     );
     let scroll = app.writing.tasks.scroll;
     let mut y = list.y - scroll;
@@ -190,5 +183,4 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
         app.request_redraw();
     }
     draw_thumb(frame, &p, list, scroll, max);
-    draw_entry(app, frame, bar);
 }
