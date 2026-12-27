@@ -1,4 +1,4 @@
-//! Workspace-wide index of tasks, daily quick thoughts, diary excerpts, and tags.
+//! Workspace-wide index of tasks, daily quick thoughts, written dates, and tags.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -16,8 +16,6 @@ pub(crate) struct WritingIndex {
     pub todos: Vec<Todo>,
     /// Quick thoughts grouped by calendar day.
     pub thoughts: BTreeMap<DateKey, Vec<Thought>>,
-    /// Short plain-text excerpt of each diary note (`日記/YYYY-MM-DD.md`).
-    pub diary_excerpts: BTreeMap<DateKey, String>,
     /// All dates that have either a non-empty diary or at least one quick thought.
     pub written_days: BTreeSet<DateKey>,
     /// Distinct tags sorted by frequency descending, then alphabetically.
@@ -37,7 +35,6 @@ impl WritingIndex {
     pub(crate) fn scan(&mut self, root: &Path, today: DateKey) {
         let mut by_note: Vec<(String, Vec<Todo>)> = Vec::new();
         let mut thoughts: BTreeMap<DateKey, Vec<Thought>> = BTreeMap::new();
-        let mut diary_excerpts: BTreeMap<DateKey, String> = BTreeMap::new();
         let mut written_days: BTreeSet<DateKey> = BTreeSet::new();
         let mut has_inbox = false;
         let mut recent: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
@@ -96,10 +93,8 @@ impl WritingIndex {
                 if let Some((date, part)) = day_place(&rel_str) {
                     match part {
                         DayPart::Diary => {
-                            let trimmed = text.trim();
-                            if !trimmed.is_empty() {
+                            if !text.trim().is_empty() {
                                 written_days.insert(date);
-                                diary_excerpts.insert(date, extract_excerpt(trimmed));
                             }
                         }
                         DayPart::Thoughts => {
@@ -129,7 +124,6 @@ impl WritingIndex {
 
         self.todos = todos;
         self.thoughts = thoughts;
-        self.diary_excerpts = diary_excerpts;
         self.written_days = written_days;
         self.tags = tags;
         self.due_today_count = due_today_count;
@@ -143,67 +137,5 @@ impl WritingIndex {
     /// Return quick thoughts for `day` (empty slice if none).
     pub(crate) fn thoughts_on(&self, day: DateKey) -> &[Thought] {
         self.thoughts.get(&day).map_or(&[], Vec::as_slice)
-    }
-}
-
-fn extract_excerpt(text: &str) -> String {
-    text.lines()
-        .map(plain_line)
-        .filter(|l| !l.is_empty())
-        .take(4)
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// One Markdown line as the reader sees it: no heading, list, quote or task markers, emphasis
-/// marks, or link syntax (`[[note|label]]` → `label`, `[text](url)` → `text`).
-fn plain_line(line: &str) -> String {
-    let mut s = line.trim().trim_start_matches('#').trim_start();
-    for marker in ["> ", "- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "+ "] {
-        if let Some(rest) = s.strip_prefix(marker) {
-            s = rest.trim_start();
-        }
-    }
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(c) = rest.chars().next() {
-        if let Some(inner) = rest.strip_prefix("[[")
-            && let Some(end) = inner.find("]]")
-        {
-            let target = &inner[..end];
-            out.push_str(target.rsplit('|').next().unwrap_or(target));
-            rest = &inner[end + 2..];
-        } else if let Some(inner) = rest.strip_prefix('[')
-            && let Some(close) = inner.find("](")
-            && let Some(end) = inner[close..].find(')')
-        {
-            out.push_str(&inner[..close]);
-            rest = &inner[close + end + 1..];
-        } else if rest.starts_with("**") || rest.starts_with("__") || rest.starts_with("~~") {
-            rest = &rest[2..];
-        } else if c == '`' {
-            rest = &rest[1..];
-        } else {
-            out.push(c);
-            rest = &rest[c.len_utf8()..];
-        }
-    }
-    out.trim().to_owned()
-}
-
-#[cfg(test)]
-mod excerpt_tests {
-    use super::plain_line;
-
-    #[test]
-    fn strips_markdown_syntax_from_excerpt_lines() {
-        assert_eq!(plain_line("## 十二月的暖灰紙張"), "十二月的暖灰紙張");
-        assert_eq!(plain_line("[[產品設計草稿]]"), "產品設計草稿");
-        assert_eq!(
-            plain_line("見 [[notes/a|那篇]] 與 [網站](https://x.y)"),
-            "見 那篇 與 網站"
-        );
-        assert_eq!(plain_line("- [ ] **買** `咖啡`"), "買 咖啡");
-        assert_eq!(plain_line("> 引用"), "引用");
     }
 }

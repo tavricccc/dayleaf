@@ -414,3 +414,29 @@ fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
     let y = if m <= 2 { y + 1 } else { y };
     (y, m as u32, d as u32)
 }
+
+#[cfg(test)]
+mod excerpt_tests {
+    use super::clean_preview_line;
+
+    #[test]
+    fn strips_markdown_syntax_from_excerpt_lines() {
+        assert_eq!(
+            clean_preview_line("## 十二月的暖灰紙張").unwrap(),
+            "十二月的暖灰紙張"
+        );
+        assert_eq!(
+            clean_preview_line("[[產品設計草稿]]").unwrap(),
+            "產品設計草稿"
+        );
+        assert_eq!(
+            clean_preview_line("見 [[notes/a|那篇]] 與 [網站](https://x.y)").unwrap(),
+            "見 那篇 與 網站"
+        );
+        assert_eq!(
+            clean_preview_line("- [ ] **買** `咖啡`").unwrap(),
+            "買 咖啡"
+        );
+        assert_eq!(clean_preview_line("> 引用").unwrap(), "引用");
+    }
+}
