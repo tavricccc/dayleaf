@@ -51,7 +51,15 @@ pub(crate) fn draw_hero_header_with_color(
             end += tracking;
         }
         let s = ch.encode_utf8(&mut buf);
-        end = frame.text(FontKind::Display, num_size, end, num_baseline, s, p.text, area);
+        end = frame.text(
+            FontKind::Display,
+            num_size,
+            end,
+            num_baseline,
+            s,
+            p.text,
+            area,
+        );
     }
     let side_x = end + 12.0;
     let line_size = if area.w < NARROW { 15.0 } else { 16.0 };

@@ -122,7 +122,7 @@ impl PaperTokens {
             ],
             ink_wash: ink_alpha(ink, dark, 0.06, 0.05),
             ink_tile: ink_alpha(ink, dark, 0.10, 0.09),
-            scrim: hex(0x171E19).alpha(if dark { 0.50 } else { 0.28 }),
+            scrim: hex(0x000000).alpha(if dark { 0.50 } else { 0.28 }),
         }
     }
 

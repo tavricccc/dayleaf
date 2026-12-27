@@ -15,9 +15,8 @@ pub(crate) const NARROW: f32 = 600.0;
 /// Height of a leaf of the week, and in a narrow window with the weekday over the number.
 const WEEK_H: f32 = 46.0;
 const WEEK_H_NARROW: f32 = 56.0;
-/// Height of the line to write in, and the space around it.
-/// Height of the tabs below the sheet of a narrow window.
-pub(crate) const TABS_H: f32 = 58.0;
+/// Height of the tabs of a narrow window, with the space below them.
+pub(crate) const TABS_H: f32 = 78.0;
 
 pub(crate) fn week_height(w: f32) -> f32 {
     if w < NARROW { WEEK_H_NARROW } else { WEEK_H }

@@ -50,7 +50,6 @@ pub(super) fn draw_home_button(app: &App, frame: &mut Frame<'_>) {
 pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     let area = app.layout.editor;
     let root = app.library_root().map(Path::to_path_buf);
-    measure_chips(frame, &mut app.library.cards);
 
     if app.library.transition.is_some() {
         draw_transition(app, frame, area, root.as_deref());
@@ -255,19 +254,6 @@ struct Page<'a> {
     loading: bool,
 }
 
-/// Give each chip the width of its folder icon, name and count.
-fn measure_chips(frame: &mut Frame<'_>, cards: &mut [Card]) {
-    for card in cards {
-        if let CardContent::Folder(count) = card.content {
-            let count = count.map(|n| n.to_string()).unwrap_or_default();
-            let count_w = frame.measure(FontKind::Ui, SMALL, &count);
-            let name = frame.measure(FontKind::Ui, TEXT, &card.name).min(220.0);
-            let gap = if count.is_empty() { 0.0 } else { 7.0 };
-            card.chip_w = (CHIP_PAD * 2.0 + CHIP_ICON + 9.0 + name + gap + count_w).ceil() + 1.0;
-        }
-    }
-}
-
 fn draw_live(
     app: &App,
     frame: &mut Frame<'_>,
@@ -364,15 +350,7 @@ fn draw_page(
             if let CardContent::Folder(count) = card.content {
                 let icon = folder_icon_of(app, root, &card.path);
                 let takes = live && app.library.drop_over_folder() == Some(card.path.as_path());
-                brush.folder(
-                    frame,
-                    app.active_accent(),
-                    rect,
-                    &card.name,
-                    count,
-                    icon,
-                    takes,
-                );
+                brush.folder(frame, app.active_accent(), rect, card, count, icon, takes);
             } else {
                 let picture = page.attachments.get(&card.path).map(std::sync::Arc::as_ref);
                 brush.note(
@@ -558,7 +536,7 @@ impl CardBrush<'_> {
         frame: &mut Frame<'_>,
         accent: dayleaf_theme::Accent,
         rect: Rect,
-        name: &str,
+        card: &Card,
         count: Option<usize>,
         icon: crate::app::workspace::writing::FolderIcon,
         takes: bool,
@@ -607,9 +585,24 @@ impl CardBrush<'_> {
         frame.rect_clipped(p1, paper_bg, R_CARD, self.clip);
         let p1_edge = dayleaf_render::rounded_outline(p1.x, p1.y, p1.w, p1.h, R_CARD);
         frame.stroke(&p1_edge, 1.0, edge, self.clip);
+        if let Some((title, lines)) = &card.inside {
+            let (x, w) = (p1.x + 12.0, (p1.w - 24.0).max(0.0));
+            let shown = truncate_to_width(frame, FontKind::Ui, SMALL, title, w);
+            frame.text(
+                FontKind::Ui,
+                SMALL,
+                x,
+                p1.y + 19.0,
+                &shown,
+                p.text,
+                self.clip,
+            );
+            let rest = Rect::new(x, p1.y + 24.0, w, (p1.h - 24.0).max(0.0));
+            self.excerpt(frame, rest, lines, title);
+        }
 
         // Front flap.
-        let front_y = body.y + (body.h * 0.36).max(24.0);
+        let front_y = body.y + (body.h * 0.44).max(24.0);
         let front = Rect::new(body.x, front_y, body.w, (body.bottom() - front_y).max(16.0));
         frame.rect_clipped(front, folder_bg, R_FOLDER, self.clip);
         let front_edge =
@@ -639,7 +632,7 @@ impl CardBrush<'_> {
 
         // Name (15) and count (13 soft) below the folder, with ~9px breathing room below the sheet.
         let label_y = body.bottom() + 24.0;
-        let name = truncate_to_width(frame, FontKind::Ui, 15.0, name, rect.w);
+        let name = truncate_to_width(frame, FontKind::Ui, 15.0, &card.name, rect.w);
         frame.text(
             FontKind::Ui,
             15.0,
@@ -660,7 +653,6 @@ impl CardBrush<'_> {
                 self.clip,
             );
         }
-        let _ = (CHIP_ICON, CHIP_PAD);
     }
 
     /// Draw a note as a paper sheet with a soft visible shadow, text fading at the foot,

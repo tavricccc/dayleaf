@@ -80,7 +80,8 @@ pub fn task_accent_ranges(text: &str, today: DateKey) -> Vec<std::ops::Range<usi
     let date_range = FORMS.iter().find_map(|form| {
         if let Some((Some(_), len)) = form(&body, today) {
             let rest = &body[len..];
-            if !rest.starts_with(|c: char| c.is_ascii_digit() || c == '/') && !rest.trim().is_empty()
+            if !rest.starts_with(|c: char| c.is_ascii_digit() || c == '/')
+                && !rest.trim().is_empty()
             {
                 let (start, first) = words[0];
                 if len <= first.len() {

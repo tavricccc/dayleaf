@@ -140,8 +140,8 @@ pub(crate) struct Card {
     pub(crate) content: CardContent,
     /// Last modification time in Unix seconds, shown under note cards.
     pub(crate) modified: Option<i64>,
-    /// Width of the chip of a folder, measured when it is drawn.
-    pub(crate) chip_w: f32,
+    /// The newest note of a folder, which looks out of it: its name and how it begins.
+    pub(crate) inside: Option<(String, Vec<PreviewLine>)>,
 }
 
 impl Card {
@@ -917,7 +917,7 @@ fn placeholder_card(entry: &DirEntry) -> Card {
             name: entry.name.clone(),
             content: CardContent::Folder(None),
             modified: None,
-            chip_w: 0.0,
+            inside: None,
         }
     } else if !entry.symlink && is_note(&entry.path) {
         Card {
@@ -925,7 +925,7 @@ fn placeholder_card(entry: &DirEntry) -> Card {
             name: note_name(entry),
             content: CardContent::PendingNote,
             modified: None,
-            chip_w: 0.0,
+            inside: None,
         }
     } else if !entry.symlink
         && let Some(kind) = AttachmentKind::of(&entry.path)
@@ -935,7 +935,7 @@ fn placeholder_card(entry: &DirEntry) -> Card {
             name: entry.name.clone(),
             content: CardContent::Attachment(kind),
             modified: None,
-            chip_w: 0.0,
+            inside: None,
         }
     } else {
         Card {
@@ -943,9 +943,18 @@ fn placeholder_card(entry: &DirEntry) -> Card {
             name: entry.name.clone(),
             content: CardContent::File,
             modified: None,
-            chip_w: 0.0,
+            inside: None,
         }
     }
+}
+
+fn newest_note(root: &Path, entries: &[DirEntry]) -> Option<(String, Vec<PreviewLine>)> {
+    let changed = |entry: &DirEntry| entry.metadata().and_then(|meta| meta.modified);
+    let note = entries
+        .iter()
+        .filter(|entry| entry.kind != EntryKind::Dir && !entry.symlink && is_note(&entry.path))
+        .max_by_key(|entry| changed(entry))?;
+    Some((note_name(note), read_page(root, &note.path)?))
 }
 
 fn scan_entry(
@@ -955,19 +964,21 @@ fn scan_entry(
     attachments: &mut Attachments,
 ) -> Card {
     let card = if entry.kind == EntryKind::Dir {
-        let count = (!entry.symlink
+        let entries = (!entry.symlink
             && dayleaf_config::files::canonicalize(&entry.path)
                 .is_ok_and(|path| path.starts_with(root))
             && dayleaf_backend::fs::symlink_metadata(&entry.path).is_ok_and(|meta| meta.is_dir()))
         .then(|| visible_entries(&entry.path, show_hidden).ok())
-        .flatten()
-        .map(|entries| entries.len());
+        .flatten();
+        let inside = entries
+            .as_deref()
+            .and_then(|entries| newest_note(root, entries));
         Card {
             path: entry.path,
             name: entry.name,
-            content: CardContent::Folder(count),
+            content: CardContent::Folder(entries.map(|entries| entries.len())),
             modified: None,
-            chip_w: 0.0,
+            inside,
         }
     } else {
         file_card(root, entry)
@@ -996,7 +1007,7 @@ fn today_diary_card_if_needed(root: &Path, folder: &Path, existing: &[DirEntry])
         name: "今天".to_owned(),
         content: CardContent::TodayDiary(today),
         modified: None,
-        chip_w: 0.0,
+        inside: None,
     })
 }
 
@@ -1119,7 +1130,7 @@ fn file_card(root: &Path, entry: DirEntry) -> Card {
         name,
         content,
         modified,
-        chip_w: 0.0,
+        inside: None,
     }
 }
 
