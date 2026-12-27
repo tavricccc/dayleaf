@@ -221,13 +221,7 @@ fn draw_small_day(
     let number = day.day.to_string();
     let (cx, cy) = (cell.x + cell.w * 0.5, cell.y + cell.h * 0.5 - 2.0);
     let shown = chosen || day == today;
-    let ink = if chosen {
-        accent.text
-    } else if day == today {
-        accent.text
-    } else {
-        p.text
-    };
+    let ink = if shown { accent.text } else { p.text };
     let w = if shown {
         frame.measure_faux(FontKind::Ui, BOLD, TEXT, &number)
     } else {
