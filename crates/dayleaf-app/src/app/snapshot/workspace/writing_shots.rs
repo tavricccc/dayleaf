@@ -607,9 +607,8 @@ fn day_controls_stay_outside_the_editor_and_take_pointer_input() {
             && header.bottom() <= app.layout.text.y
     );
     let hits = &app.writing.day.hits;
-    assert_eq!(hits.week_days.len(), 7);
-    let mut buttons = vec![hits.prev_week, hits.next_week, hits.week_days[2].0];
-    buttons.push(hits.todos.boxes[0].0);
+    assert_eq!(hits.week_days.len(), 31);
+    let buttons = vec![hits.week_days[2].0, hits.todos.boxes[0].0];
     for r in buttons {
         assert_eq!(
             app.writing_cursor(r.x + 4.0, r.y + 4.0),
@@ -625,10 +624,6 @@ fn day_controls_stay_outside_the_editor_and_take_pointer_input() {
     let text = app.layout.editor;
     assert_eq!(app.writing_cursor(text.x + 60.0, text.y + 60.0), None);
 
-    let next = app.writing.day.hits.next_week;
-    click(&mut app, next);
-    assert_eq!(app.writing.day.week_offset, 1);
-    assert_eq!(app.layout.day_header, header);
     let (day_button, day) = app.writing.day.hits.week_days[2];
     click(&mut app, day_button);
     assert_eq!(

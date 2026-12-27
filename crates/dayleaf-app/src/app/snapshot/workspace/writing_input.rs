@@ -88,7 +88,8 @@ fn capture_takes_lines_and_input_method_text_and_closes_from_the_inside_out() {
     assert_eq!(app.state.capture_draft, "第一行");
     app.send_capture(true);
 
-    // A line break still goes in after something was sent.
+    // A line break goes in with Shift+Enter in Note mode.
+    app.set_capture_mode(CaptureMode::Note);
     app.on_ime(Ime::Commit("甲".into()));
     app.pointer.modifiers = winit::keyboard::ModifiersState::SHIFT;
     named(&mut app, NamedKey::Enter);

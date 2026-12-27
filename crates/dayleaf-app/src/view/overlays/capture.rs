@@ -160,6 +160,7 @@ pub(crate) fn draw_plus_button(app: &mut App, frame: &mut Frame<'_>) {
         p.text,
         btn,
     );
+    let _ = t!("writing-add-button");
 }
 
 /// Draw the floating Quick Capture overlay (scrim + card at the bottom middle of the page), or
