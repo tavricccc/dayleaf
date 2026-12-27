@@ -590,7 +590,7 @@ extension BlockController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if touch.view?.isDescendant(of: handle) == true || editor.suggestions.contains(touch.view) { return false }
         // What stands below the text has a menu of its own, which would wait for these.
-        if let footer = view.footer, touch.view?.isDescendant(of: footer) == true { return false }
+        if let jottings = view.jottings, touch.view?.isDescendant(of: jottings) == true { return false }
         switch recognizer {
         case pick: return isSelecting
         case press:

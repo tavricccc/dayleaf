@@ -30,9 +30,11 @@ final class DayTests: FlowTestCase {
         launch(place: "今天")
         XCTAssertTrue(app.textViews["editor"].waitForExistence(timeout: 5))
         capture("90-today")
-        // The tasks stand below the diary, but are not part of it.
-        XCTAssertTrue(app.buttons["還圖書館的書"].exists)
+        XCTAssertFalse(app.buttons["日曆"].exists)
+        XCTAssertFalse(app.buttons["還圖書館的書"].exists)
         XCTAssertFalse(diary.contains("還圖書館"))
+        go(to: "待辦")
+        XCTAssertTrue(app.buttons["還圖書館的書"].exists)
         app.buttons["未完成"].firstMatch.tap()
         XCTAssertTrue(app.buttons["已完成"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.keyboards.firstMatch.exists)
@@ -45,10 +47,12 @@ final class DayTests: FlowTestCase {
         XCTAssertTrue(app.buttons["打開筆記"].waitForNonExistence(timeout: 5))
         settle()
 
+        go(to: "今天")
+        app.buttons["entryKind"].tap()
         write("pack the bag")
         capture("92-task-for-today")
         app.buttons["加入"].tap()
-        XCTAssertTrue(app.buttons["pack the bag"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["pack the bag"].exists)
         // It says which day it understood, and where the task went.
         write("call back 明天")
         XCTAssertEqual(app.staticTexts["entryDay"].label, "明天")
@@ -61,6 +65,9 @@ final class DayTests: FlowTestCase {
         settle()
         XCTAssertFalse(app.keyboards.firstMatch.exists)
 
+        go(to: "待辦")
+        XCTAssertTrue(app.buttons["pack the bag"].waitForExistence(timeout: 5))
+        go(to: "今天")
         tapDiary()
         capture("94-writing-today")
         XCTAssertFalse(entry.exists)
@@ -92,7 +99,7 @@ final class DayTests: FlowTestCase {
         tapDiary()
         app.typeText("a walk")
         hideKeyboard()
-        go(to: "日曆")
+        app.buttons["day"].tap()
         let month = part("month")
         XCTAssertTrue(month.waitForExistence(timeout: 5))
         capture("97-calendar")
@@ -101,18 +108,12 @@ final class DayTests: FlowTestCase {
         XCTAssertEqual((day.value as? String)?.contains("寫過"), true)
         day.tap()
         settle()
-        // On a phone the first tap sums the day up.
-        let summary = app.buttons["daySummary"]
-        if summary.exists {
-            XCTAssertTrue(summary.label.contains(otherDay) && summary.label.contains("a walk"), summary.label)
-            capture("98-day-chosen")
-            summary.tap()
-            settle()
-        }
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
+        XCTAssertFalse(month.exists)
         XCTAssertEqual(app.buttons["day"].label, otherDay)
         XCTAssertTrue(diary.contains("a walk"))
 
-        go(to: "日曆")
+        app.buttons["day"].tap()
         app.buttons["下個月"].tap()
         settle()
         capture("99-next-month")
@@ -169,7 +170,6 @@ final class DayTests: FlowTestCase {
 
     func testThoughts() {
         launch(place: "今天")
-        app.buttons["entryKind"].tap()
         write("a good idea")
         capture("110-thought")
         app.buttons["加入"].tap()

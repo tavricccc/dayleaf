@@ -911,7 +911,7 @@ final class LibraryTests: XCTestCase {
 
     /// The names are stored on devices.
     func testPlacesKeepTheirNames() {
-        XCTAssertEqual(Library.Tab.allCases.map(\.rawValue), ["today", "calendar", "tasks", "notes"])
+        XCTAssertEqual(Library.Tab.allCases.map(\.rawValue), ["today", "tasks", "notes"])
         XCTAssertEqual(Library().tab, .today)
     }
 
@@ -933,6 +933,27 @@ final class LibraryTests: XCTestCase {
         next.restore()
         XCTAssertEqual(next.tab, .notes)
         XCTAssertEqual(next.document?.path, "a.md")
+    }
+
+    func testDiaryFromNotesReturnsToFolder() throws {
+        let path = Day.path(for: .now)
+        try write("散步", path)
+        library.open(day: .now)
+        library.open(folder: "日記")
+        library.open(path)
+        XCTAssertEqual(library.tab, .notes)
+        XCTAssertEqual(library.document?.path, path)
+        library.remember()
+        defer { UserDefaults.standard.removeObject(forKey: "place") }
+        let next = Library()
+        next.restore()
+        XCTAssertEqual(next.tab, .notes)
+        XCTAssertEqual(next.document?.path, path)
+        library.show([.folder("日記")])
+        XCTAssertNil(library.document)
+        XCTAssertEqual(library.folder, "日記")
+        library.go(to: .today)
+        XCTAssertEqual(library.current?.editor.text, "散步")
     }
 
     func testTheWeeksOfAMonth() throws {

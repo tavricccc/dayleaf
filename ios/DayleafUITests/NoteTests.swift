@@ -228,7 +228,7 @@ final class NoteTests: FlowTestCase {
             app.textViews["editor"].coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)).tap()
             XCTAssertTrue(app.buttons["收起鍵盤"].waitForExistence(timeout: 5))
             back()
-            XCTAssertTrue(app.buttons["日曆"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["待辦"].firstMatch.waitForExistence(timeout: 5))
             settle()
             XCTAssertFalse(app.buttons["收起鍵盤"].exists)
             XCTAssertFalse(app.buttons["新增"].exists)

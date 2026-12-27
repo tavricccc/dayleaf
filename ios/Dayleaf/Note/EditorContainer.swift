@@ -1,11 +1,6 @@
 import SwiftUI
 
 final class EditorContainer: UIView {
-    /// The text is at least as tall where something stands below it.
-    private static let leastText: CGFloat = 120
-    private static let aboveFooter: CGFloat = 20
-    private static let footerMargin: CGFloat = 12
-
     private let editor: NoteEditor
     private var writing: [NSLayoutConstraint] = []
     private var reading: [NSLayoutConstraint] = []
@@ -18,12 +13,11 @@ final class EditorContainer: UIView {
     private var told: NSLayoutConstraint!
     private var isKeyboardUp = false
     private let hint = UILabel()
-    private var footer: UIHostingController<AnyView>?
-    private var footerHeight: CGFloat = 0 {
+    private var jottings: UIHostingController<AnyView>?
+    private var jottingsHeight: CGFloat = 0 {
         didSet {
-            guard footerHeight != oldValue else { return }
+            guard jottingsHeight != oldValue else { return }
             setNeedsLayout()
-            if sharesKeyboard, footerHeight > oldValue { showEnd() }
         }
     }
     var bottomInset = PageMetrics.bottom {
@@ -37,7 +31,6 @@ final class EditorContainer: UIView {
 
     /// Width of the page when the editor last heard of it.
     private var lineWidth: CGFloat = 0
-    private var pageStart: CGFloat = 0
 
     init(editor: NoteEditor) {
         self.editor = editor
@@ -81,7 +74,7 @@ final class EditorContainer: UIView {
         bar.accessibilityElementsHidden = !isWriting
         text.onWriting = { [weak self] in self?.showTools($0) }
         text.onFinding = { [weak self] in self?.arrange() }
-        text.onLayout = { [weak self] in self?.placeBelowText() }
+        text.onLayout = { [weak self] in self?.placeAboveText() }
         hint.isUserInteractionEnabled = false
         hint.isAccessibilityElement = false
         hint.isHidden = true
@@ -131,7 +124,7 @@ final class EditorContainer: UIView {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             hint.isHidden = hint.text == nil || editor.textView.textStorage.length > 0
-            if footer != nil { placeBelowText() }
+            if jottings != nil { placeAboveText() }
         }
     }
 
@@ -151,14 +144,6 @@ final class EditorContainer: UIView {
         UIView.animate(springDuration: 0.38, bounce: 0) { self.layoutIfNeeded() }
     }
 
-    /// What was just added below the text can be seen.
-    private func showEnd() {
-        layoutIfNeeded()
-        let text = editor.textView
-        let end = text.contentSize.height + text.adjustedContentInset.bottom - text.bounds.height
-        text.setContentOffset(CGPoint(x: 0, y: max(end, -text.adjustedContentInset.top)), animated: true)
-    }
-
     required init?(coder: NSCoder) { fatalError("not used") }
 
     func setHint(_ text: String?, theme: Theme, size: CGFloat) {
@@ -170,72 +155,60 @@ final class EditorContainer: UIView {
         setNeedsLayout()
     }
 
-    func setFooter(_ view: AnyView?) {
+    func setJottings(_ view: AnyView?) {
         guard let view else {
-            guard footer != nil else { return }
-            footer?.willMove(toParent: nil)
-            footer?.view.removeFromSuperview()
-            footer?.removeFromParent()
-            footer = nil
+            guard jottings != nil else { return }
+            jottings?.willMove(toParent: nil)
+            jottings?.view.removeFromSuperview()
+            jottings?.removeFromParent()
+            jottings = nil
+            jottingsHeight = 0
             return setNeedsLayout()
         }
         let measured = AnyView(
             view.fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] in self?.footerHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] in self?.jottingsHeight = $0 }
                 .frame(maxHeight: .infinity, alignment: .top))
-        if let footer {
-            footer.rootView = measured
+        if let jottings {
+            jottings.rootView = measured
             return
         }
         let host = UIHostingController(rootView: measured)
         host.view.backgroundColor = .clear
         host.safeAreaRegions = []
-        footer = host
+        jottings = host
         // That of the view this text was in before.
-        editor.textView.footer?.removeFromSuperview()
-        editor.textView.footer = host.view
+        editor.textView.jottings?.removeFromSuperview()
+        editor.textView.jottings = host.view
         editor.textView.addSubview(host.view)
-        adoptFooter()
+        adoptJottings()
         setNeedsLayout()
     }
 
     /// Without a screen it belongs to, no menu opens in it.
-    private func adoptFooter() {
-        guard window != nil, let footer, footer.parent == nil else { return }
+    private func adoptJottings() {
+        guard window != nil, let jottings, jottings.parent == nil else { return }
         var next: UIResponder? = self
         while let current = next, !(current is UIViewController) { next = current.next }
         guard let screen = next as? UIViewController else { return }
-        screen.addChild(footer)
-        footer.didMove(toParent: screen)
+        screen.addChild(jottings)
+        jottings.didMove(toParent: screen)
     }
 
-    /// Keeps the hint at the start of the text and the footer below its end, with room for both.
-    private func placeBelowText() {
+    /// Keep the jottings in the text view's top padding so they scroll off with the diary.
+    private func placeAboveText() {
         let text = editor.textView
-        var insets = text.textContainerInset
+        let insets = text.textContainerInset
         let width = text.bounds.width - insets.left - insets.right
         guard width > 0 else { return }
         if !hint.isHidden {
             let height = (hint.font.pointSize * Rhythm.line).rounded()
             hint.frame = CGRect(x: insets.left, y: insets.top, width: width, height: height)
         }
-        var bottom = bottomInset
-        if let footer {
-            text.layoutManager.ensureLayout(for: text.textContainer)
-            let used = max(
-                text.layoutManager.usedRect(for: text.textContainer).maxY, text.layoutManager.extraLineFragmentRect.maxY)
-            let height = max(used, Self.leastText)
-            // The column of the text is narrower than what stands below it.
-            let start = pageStart + Self.footerMargin
-            let place = CGRect(
-                x: start, y: insets.top + height + Self.aboveFooter, width: max(0, lineWidth - 2 * Self.footerMargin),
-                height: max(footerHeight, 1))
-            if footer.view.frame != place { footer.view.frame = place }
-            bottom += height - used + Self.aboveFooter + footerHeight
+        if let jottings {
+            let place = CGRect(x: insets.left, y: PageMetrics.top, width: width, height: max(jottingsHeight, 1))
+            if jottings.view.frame != place { jottings.view.frame = place }
         }
-        guard abs(insets.bottom - bottom) > 0.5 else { return }
-        insets.bottom = bottom
-        text.textContainerInset = insets
     }
 
     /// Makes room above the text, which follows when it is at its top.
@@ -264,10 +237,9 @@ final class EditorContainer: UIView {
         let start = margins.left + (available - width) / 2
         let column = start...(start + max(width, 0))
         if editor.textView.pageColumn != column { editor.textView.pageColumn = column }
-        pageStart = start
         let insets = UIEdgeInsets(
-            top: PageMetrics.top, left: column.lowerBound + PageMetrics.padding,
-            bottom: footer == nil ? bottomInset : editor.textView.textContainerInset.bottom,
+            top: PageMetrics.top + jottingsHeight, left: column.lowerBound + PageMetrics.padding,
+            bottom: bottomInset,
             right: bounds.width - column.upperBound + PageMetrics.padding)
         // Below the widest page the space beside it is always the same.
         if editor.textView.textContainerInset != insets || lineWidth != width {
@@ -276,7 +248,7 @@ final class EditorContainer: UIView {
             layoutIfNeeded()
             editor.widthChanged()
         }
-        placeBelowText()
+        placeAboveText()
         if let place { editor.show(place) }
     }
 
@@ -284,7 +256,7 @@ final class EditorContainer: UIView {
         super.didMoveToWindow()
         guard window != nil else { return }
         keepOpenWhenPulledDown()
-        adoptFooter()
+        adoptJottings()
         DispatchQueue.main.async { [editor] in
             editor.textView.layoutIfNeeded()
             editor.showTarget()

@@ -51,14 +51,14 @@ final class PadTests: FlowTestCase {
         capture("300-today")
         XCTAssertFalse(app.tabBars.firstMatch.exists)
         XCTAssertTrue(sidebar.buttons["今天"].isSelected)
-        // The tasks and thoughts stand beside the diary.
-        let panel = part("dayPanel")
-        XCTAssertGreaterThan(panel.frame.minX, app.frame.midX)
+        XCTAssertFalse(sidebar.buttons["日曆"].exists)
+        XCTAssertTrue(part("week").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["交英文作業"].exists)
         XCTAssertTrue(app.textFields["entry"].exists)
         // The keyboard leaves with the diary, and the month is there at once.
         app.textViews["editor"].coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        go(to: "日曆")
+        app.buttons["day"].tap()
         XCTAssertTrue(part("month").waitForExistence(timeout: 5))
         XCTAssertTrue(
             part("month").buttons.matching(NSPredicate(format: "label CONTAINS '月15日'")).firstMatch
@@ -319,7 +319,8 @@ final class PadTests: FlowTestCase {
         goBack()
         if !sidebar.exists { app.buttons["顯示側邊欄"].tap() }
         XCTAssertTrue(sidebar.waitForExistence(timeout: 5))
-        sidebar.buttons["日曆"].tap()
+        go(to: "今天")
+        app.buttons["day"].tap()
         settle()
         capture("363-calendar-dark")
         sidebar.buttons["設定"].tap()

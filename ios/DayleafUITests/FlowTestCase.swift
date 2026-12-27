@@ -34,16 +34,16 @@ class FlowTestCase: XCTestCase {
         go(to: place)
     }
 
-    /// Goes to one of the four places. Other buttons have the same names.
+    /// Goes to one of the three places. Other buttons have the same names.
     func go(to place: String) {
-        XCTAssertTrue(app.buttons["日曆"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["待辦"].firstMatch.waitForExistence(timeout: 20))
         let sidebar = app.otherElements["sidebar"]
         let places = sidebar.exists ? sidebar : part("tabs")
         places.buttons[place].firstMatch.tap()
         settle()
     }
 
-    /// Taps the diary where nothing is written yet, between the week and the tasks below.
+    /// Taps the diary where nothing is written yet, below the week.
     func tapDiary() {
         let week = part("week").frame
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: week.midX * 0.8, dy: week.maxY + 60)).tap()

@@ -13,7 +13,7 @@ final class AppTests: FlowTestCase {
         back()
         go(to: "今天")
         capture("20-today-dark")
-        go(to: "日曆")
+        app.buttons["day"].tap()
         XCTAssertTrue(part("month").waitForExistence(timeout: 5))
         capture("20-calendar-dark")
         go(to: "待辦")

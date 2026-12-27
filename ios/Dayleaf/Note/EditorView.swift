@@ -11,8 +11,8 @@ struct EditorView: UIViewRepresentable {
     var bottomInset = PageMetrics.bottom
     /// Stands in the place of a text that is not there yet.
     var hint: String?
-    /// Stands below the text and scrolls with it.
-    var footer: AnyView?
+    /// Stands above the text and scrolls with it.
+    var jottings: AnyView?
     /// The keyboard belongs to a field that floats over the text, which has to stay above both.
     var sharesKeyboard = false
 
@@ -26,7 +26,7 @@ struct EditorView: UIViewRepresentable {
         let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: textSize)
         editor.setAppearance(theme: theme, size: scaled)
         view.setHint(hint, theme: theme, size: scaled)
-        view.setFooter(footer)
+        view.setJottings(jottings)
         view.bottomInset = bottomInset
         view.sharesKeyboard = sharesKeyboard
         view.setTopInset(topInset, animated: !context.environment.accessibilityReduceMotion)

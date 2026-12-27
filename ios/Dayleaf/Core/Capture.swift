@@ -47,7 +47,7 @@ final class Capture {
         self.library = library
         text = UserDefaults.standard.string(forKey: "draft") ?? ""
         line = UserDefaults.standard.string(forKey: "line") ?? ""
-        linesAreThoughts = UserDefaults.standard.bool(forKey: "lineThoughts")
+        linesAreThoughts = UserDefaults.standard.object(forKey: "lineThoughts") as? Bool ?? true
     }
 
     /// Puts what is in the entry line where it belongs. `day` is the one on screen; a day that is

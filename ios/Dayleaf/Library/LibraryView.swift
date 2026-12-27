@@ -26,14 +26,15 @@ struct LibraryView: View {
 
     private var isRoot: Bool { folder == nil }
     private var isSelecting: Bool { selection != nil }
-    private var all: [Note] { library.notes(below: folder).filter(\.isOwn) }
-
-    /// Those of the diary have nothing to show here, unless other notes were put there.
-    private var folders: [String] {
-        library.folders(in: folder).filter { path in
-            !Day.Part.allCases.contains { $0.folder == path } || library.notes(below: path).contains(where: \.isOwn)
+    private var all: [Note] {
+        let items = library.notes(below: folder)
+        if Day.Part.allCases.contains(where: { $0.folder == folder }) {
+            return items.filter { $0.folder == folder }.sorted { $0.browseDate > $1.browseDate }
         }
+        return items.filter(\.isOwn)
     }
+
+    private var folders: [String] { library.folders(in: folder) }
 
     /// Notes of the cards: those right here, pinned ones first.
     private var notes: [Note] {
@@ -124,7 +125,7 @@ struct LibraryView: View {
     }
 
     private func folderChip(_ path: String) -> some View {
-        let count = library.notes(below: path).count(where: \.isOwn)
+        let count = library.notes(below: path).count
         let name = (path as NSString).lastPathComponent
         return Button { tap(path) { library.folder = path } } label: {
             FolderChip(
@@ -230,7 +231,7 @@ struct LibraryView: View {
     }
 
     private func folderRow(_ path: String) -> some View {
-        let count = library.notes(below: path).count(where: \.isOwn)
+        let count = library.notes(below: path).count
         return Button { tap(path) { library.folder = path } } label: {
             HStack(spacing: 14) {
                 if let selection { SelectionDot(isOn: selection.contains(path)).transition(.scale) }

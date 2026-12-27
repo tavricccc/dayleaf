@@ -14,6 +14,11 @@ extension Date {
     }
 }
 
+extension Note {
+    /// Backfilled diary entries belong to the day they describe.
+    var browseDate: Date { Day.place(of: id)?.date ?? modified }
+}
+
 /// Notes under one heading of the list.
 struct NoteGroup: Identifiable {
     var title: String
@@ -25,7 +30,7 @@ struct NoteGroup: Identifiable {
         let fixed = notes.filter { pinned.contains($0.id) }
         if !fixed.isEmpty { groups.append(NoteGroup(title: "已釘選", notes: fixed)) }
         for note in notes where !pinned.contains(note.id) {
-            let title = title(for: note.modified, now: now)
+            let title = title(for: note.browseDate, now: now)
             if groups.last?.title == title {
                 groups[groups.count - 1].notes.append(note)
             } else {

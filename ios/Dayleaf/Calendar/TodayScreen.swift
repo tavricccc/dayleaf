@@ -20,28 +20,28 @@ struct DayTitle: View {
     let day: Date
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
-    @State private var isPicking = false
+    @Binding var month: Date?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Button { isPicking = true } label: {
-                HeadTitle(name: Day.name(of: day), detail: Day.weekday(of: day))
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
+        HStack(spacing: 6) {
+            Button {
+                library.current?.editor.textView.resignFirstResponder()
+                withAnimation(.quick) { month = month == nil ? Day.startOfMonth(of: day) : nil }
+            } label: {
+                HStack(spacing: 5) {
+                    HeadTitle(name: Day.name(of: day), detail: Day.weekday(of: day))
+                    Image(systemName: "chevron.down").font(.caption)
+                        .rotationEffect(.degrees(month == nil ? 0 : 180))
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
             .buttonStyle(PressStyle(scale: 0.98))
             .accessibilityLabel(Day.title(of: day))
-            .accessibilityHint("選日期")
+            .accessibilityHint(month == nil ? "展開月曆" : "收合月曆")
             .accessibilityIdentifier("day")
-            .popover(isPresented: $isPicking) {
-                DayPicker(day: day) { day in
-                    isPicking = false
-                    library.open(day: day)
-                }
-                .presentationCompactAdaptation(.popover)
-            }
-            if !Day.isSame(day, .now) {
-                Button { library.open(day: .now) } label: { Chip(title: "今天", isOn: true) }
+            if !Day.isSame(day, .now) || month != nil {
+                Button { month = nil; library.open(day: .now) } label: { Chip(title: "今天", isOn: true) }
                     .buttonStyle(PressStyle(scale: 0.94))
                     .accessibilityLabel("回到今天")
                     .transition(.opacity)

@@ -30,8 +30,8 @@ final class MarkdownTextView: UITextView {
         didSet { setNeedsLayout() }
     }
 
-    /// Stands below the text, and takes the touches on it.
-    weak var footer: UIView?
+    /// Stands above the text, and takes the touches on it.
+    weak var jottings: UIView?
 
     private let tap = TargetTap()
 
@@ -70,7 +70,7 @@ final class MarkdownTextView: UITextView {
 
     /// Nothing but scrolling reaches through what stands below the text.
     override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-        if recognizer !== panGestureRecognizer, let footer, footer.frame.contains(recognizer.location(in: self)) {
+        if recognizer !== panGestureRecognizer, let jottings, jottings.frame.contains(recognizer.location(in: self)) {
             return false
         }
         return super.gestureRecognizerShouldBegin(recognizer)

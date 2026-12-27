@@ -76,7 +76,7 @@ final class Library {
     @ObservationIgnored private var changes = 0
 
     enum Tab: String, CaseIterable {
-        case today, calendar, tasks, notes
+        case today, tasks, notes
     }
 
     /// Screens on top of the first one of a tab: the folders down to the current one, the search, and
@@ -340,9 +340,9 @@ final class Library {
         }
         tab = stored
         // Days were notes on top of the calendar once.
-        if noteDay != nil { tab = .today }
+        if noteDay != nil, stored != .notes { tab = .today }
         if tab == .today { show(day: noteDay ?? place.day.flatMap { Day.date(from: $0) } ?? .now) }
-        if let note = place.note, noteDay == nil {
+        if let note = place.note, noteDay == nil || stored == .notes {
             guard FileManager.default.fileExists(atPath: Vault.url(note).path) else { return }
             show(NoteDocument(path: note))
         }
@@ -360,8 +360,14 @@ final class Library {
     }
 
     func open(_ path: String?) {
-        // A day is no note of its own, but a place to go to.
-        if let path, let place = Day.place(of: path) { return open(day: place.date) }
+        // A file in the notes stack must return to its folder, even for today's diary.
+        if let path, let place = Day.place(of: path) {
+            if tab != .notes { return open(day: place.date) }
+            if diary?.path == path {
+                guard putAwayDiary() else { return }
+                diary = nil
+            }
+        }
         guard path != document?.path, leave(), let path else { return }
         if let file = localFiles.first(where: { $0.id == path }) {
             attempt("找不到「\(file.name)」") { show(local: try file.resolve()) }

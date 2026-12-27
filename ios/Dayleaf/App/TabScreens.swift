@@ -25,7 +25,6 @@ struct TabScreens: View {
             Group {
                 switch tab {
                 case .today: TodayScreen()
-                case .calendar: CalendarView()
                 case .tasks: TasksView()
                 case .notes: LibraryView(folder: nil, zoom: zoom)
                 }

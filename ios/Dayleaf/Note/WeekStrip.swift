@@ -28,18 +28,8 @@ struct WeekStrip: View {
         return min(max(Day.days(from: first, to: start) / 7, reach.lowerBound), reach.upperBound)
     }
 
-    /// How many tasks are open on each day. What is late waits for today.
-    private var open: [Date: Int] {
-        let today = Day.start(of: .now)
-        var count: [Date: Int] = [:]
-        for todo in library.todos where !todo.isDone {
-            if let day = todo.day { count[max(Day.start(of: day), today), default: 0] += 1 }
-        }
-        return count
-    }
-
     var body: some View {
-        let (written, open) = (library.writtenDays, open)
+        let written = library.writtenDays
         HStack(spacing: 0) {
             if isWide { turn("上一週", "chevron.left", by: -1).padding(.leading, 10) }
             ScrollView(.horizontal, showsIndicators: false) {
@@ -47,7 +37,7 @@ struct WeekStrip: View {
                     ForEach(Self.reach, id: \.self) { offset in
                         HStack(spacing: 4) {
                             ForEach(Day.week(of: origin, offset: offset), id: \.self) { date in
-                                cell(date, isWritten: written.contains(date), tasks: open[date] ?? 0)
+                                cell(date, isWritten: written.contains(date))
                             }
                         }
                         .padding(.horizontal, isWide ? 4 : 12)
@@ -85,36 +75,29 @@ struct WeekStrip: View {
         .accessibilityLabel(title)
     }
 
-    private func cell(_ date: Date, isWritten: Bool, tasks: Int) -> some View {
+    private func cell(_ date: Date, isWritten: Bool) -> some View {
         let isShown = Day.isSame(date, day)
         let isToday = Day.isSame(date, .now)
-        let colors: (name: Color, number: Color) = isShown
-            ? (theme.accent.onFill.color.opacity(0.85), theme.accent.onFill.color)
-            : (theme.textMuted.color, isToday ? theme.accent.text.color : theme.text.color)
+        let color = isShown || isToday ? theme.accent.text.color : theme.text.color
         let layout = isWide ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 0))
         return Button { library.open(day: date) } label: {
             layout {
-                Text(Day.weekday(of: date, .narrow)).interfaceFont(13, style: .footnote).foregroundStyle(colors.name)
-                Text(Day.number(of: date).formatted()).interfaceFont(17, bold: true).foregroundStyle(colors.number)
+                Text(Day.weekday(of: date, .narrow)).interfaceFont(13, style: .footnote).foregroundStyle(theme.textMuted.color)
+                Text(Day.number(of: date).formatted()).interfaceFont(17, bold: isShown).foregroundStyle(color)
+                    .underline(isShown)
             }
             .padding(.bottom, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) {
-                HStack(spacing: 3) {
-                    ForEach(0..<min(tasks, 3), id: \.self) { _ in
-                        Leaf.dot(4).fill(isShown ? theme.accent.onFill.color.opacity(0.8) : theme.textMuted.color)
-                            .frame(width: 4, height: 4)
-                    }
+                if isWritten {
+                    Circle().fill(theme.accent.fill.color).frame(width: 4, height: 4)
                 }
-                .padding(.bottom, 5)
             }
-            .background(
-                isShown ? theme.accent.fill.color : isWritten ? theme.accent.soft.color : .clear, in: Leaf.day)
             .contentShape(.rect)
         }
         .buttonStyle(PressStyle(scale: 0.94))
         .accessibilityLabel(Day.title(of: date))
-        .accessibilityValue([isWritten ? "寫過" : nil, tasks > 0 ? "\(tasks) 件待辦" : nil].compactMap { $0 }.joined(separator: "，"))
+        .accessibilityValue(isWritten ? "寫過" : "")
         .accessibilityAddTraits(isShown ? .isSelected : [])
     }
 }
