@@ -38,10 +38,27 @@ struct HeadTitle: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(name).interfaceFont(24, bold: true, style: .title2).foregroundStyle(theme.text.color)
+        HStack(alignment: .bottom, spacing: 10) {
+            Text(name)
+                .font(.system(size: 76, weight: .light, design: .default))
+                .monospacedDigit()
+                .tracking(-3.4)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(theme.text.color)
             if !detail.isEmpty {
-                Text(detail).interfaceFont(15, style: .subheadline).foregroundStyle(theme.textMuted.color)
+                let parts = detail.split(separator: " ", maxSplits: 1).map(String.init)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(parts[0])
+                        .font(.system(size: 16, weight: .regular))
+                        .foregroundStyle(theme.text.color)
+                    if parts.count > 1 {
+                        Text(parts[1])
+                            .font(.system(size: 16, weight: .regular))
+                            .foregroundStyle(theme.textMuted.color)
+                    }
+                }
+                .padding(.bottom, 10)
             }
         }
         .accessibilityElement(children: .combine)

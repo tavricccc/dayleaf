@@ -41,9 +41,13 @@ struct RootView: View {
                 }
             }
             .overlay(alignment: .bottom) { tabs }
-            .modifier(PaperSheet(isOn: isWide, hasSidebar: desk.hasSidebar))
+            .overlay(alignment: .leading) {
+                if desk.hasSidebar {
+                    Rectangle().fill(theme.line).frame(width: 1).ignoresSafeArea()
+                }
+            }
         }
-        .background { (isWide ? theme.frameBg : theme.editorBg).color.ignoresSafeArea() }
+        .background { theme.editorBg.color.ignoresSafeArea() }
         .background { JumpKeys(isOn: isWide) }
         .overlay { CapturePanel() }
         .overlay(alignment: .bottom) { NoticeView().padding(.leading, desk.sidebarWidth) }
