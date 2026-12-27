@@ -9,7 +9,7 @@ use crate::app::workspace::writing::{TasksHits, local_today};
 use crate::icons::{self, UiIcon};
 use crate::theme::{PAPER_MAX_WIDTH, RADIUS_ROW};
 use crate::view::writing::page::{
-    HEAD_H, HeadTools, LABEL_H, SMALL, draw_hero_header, draw_label, draw_none, margin,
+    HEAD_H, HeadTools, LABEL_H, SMALL, draw_hero_header_with_color, draw_label, draw_none, margin,
 };
 use crate::view::writing::tiles::{draw_chip, draw_thumb, flow_chips, measure_chip};
 use crate::view::writing::todo_row::{BLEED, TodoRows};
@@ -45,13 +45,19 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     } else {
         String::new()
     };
-    draw_hero_header(
+    let late_color = if late_count > 0 {
+        p.late_color()
+    } else {
+        p.text_muted
+    };
+    draw_hero_header_with_color(
         app,
         frame,
         area,
         &open_count.to_string(),
         t!("writing-area-tasks"),
         &late_line,
+        late_color,
     );
     if app.writing.index.has_inbox {
         hits.open_inbox_btn = HeadTools::new(area).icon(app, frame, UiIcon::FileText);

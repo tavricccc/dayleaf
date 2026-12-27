@@ -18,6 +18,19 @@ pub(crate) fn draw_hero_header(
     line1: &str,
     line2: &str,
 ) -> f32 {
+    draw_hero_header_with_color(app, frame, area, number, line1, line2, app.palette.text_muted)
+}
+
+/// Same as [`draw_hero_header`], with a custom colour for line 2.
+pub(crate) fn draw_hero_header_with_color(
+    app: &App,
+    frame: &mut Frame<'_>,
+    area: Rect,
+    number: &str,
+    line1: &str,
+    line2: &str,
+    line2_color: dayleaf_render::Color,
+) -> f32 {
     let p = &app.palette;
     let x = area.x + margin(area);
     let num_size = if area.w < NARROW { 60.0 } else { 76.0 };
@@ -48,7 +61,7 @@ pub(crate) fn draw_hero_header(
         side_x,
         num_baseline + 1.0,
         line2,
-        p.text_muted,
+        line2_color,
         area,
     );
     end1.max(end2)
