@@ -33,7 +33,20 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     let mut hits = TasksHits::default();
     frame.rect(area, p.editor_bg);
 
-    draw_title(app, frame, area, t!("writing-area-tasks"), "");
+    let open_count = app.writing.index.todos.iter().filter(|t| !t.done).count();
+    let late_count = app
+        .writing
+        .index
+        .todos
+        .iter()
+        .filter(|t| !t.done && t.day.is_some_and(|d| d < today))
+        .count();
+    let sub = if late_count > 0 {
+        format!("{} · {late_count} 件過期", t!("writing-area-tasks"))
+    } else {
+        t!("writing-area-tasks").to_owned()
+    };
+    draw_title(app, frame, area, &open_count.to_string(), &sub);
     if app.writing.index.has_inbox {
         hits.open_inbox_btn = HeadTools::new(area).icon(app, frame, UiIcon::FileText);
     }
@@ -74,35 +87,33 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     };
 
     frame.within(list, |frame| {
-        // Tags, in as many rows as they need.
+        // Tags as plain words in a row (chosen: accent).
         if !app.writing.index.tags.is_empty() {
             let tags = app.writing.index.tags.iter().cloned().map(Some);
             let chips: Vec<Option<String>> = std::iter::once(None).chain(tags).collect();
             let label = |tag: &Option<String>| match tag {
-                Some(tag) => format!("#{tag}"),
+                Some(tag) => tag.clone(),
                 None => t!("writing-tasks-all").to_owned(),
             };
-            let widths: Vec<f32> = (chips.iter())
-                .map(|tag| measure_chip(frame, &label(tag), false).min(w))
-                .collect();
-            let (places, rows) = flow_chips(&widths, w);
-            for ((tag, chip_w), (at, row)) in chips.into_iter().zip(widths).zip(places) {
-                let chip = Rect::new(x + at, y + row as f32 * CHIP_ROW, chip_w, 30.0);
+            let mut tx = x;
+            for tag in chips {
+                let text = label(&tag);
+                let tw = frame.measure(FontKind::Ui, SMALL, &text);
+                let chip = Rect::new(tx, y, tw + 16.0, 28.0);
                 let (chosen, over) = (filter == tag, chip.contains(mouse.0, mouse.1));
-                draw_chip(
-                    frame,
-                    &p,
-                    accent,
-                    chip,
-                    None,
-                    &label(&tag),
-                    chosen,
-                    over,
-                    list,
-                );
+                let color = if chosen {
+                    accent.text
+                } else if over {
+                    p.text
+                } else {
+                    p.text_muted
+                };
+                frame.text(FontKind::Ui, SMALL, tx, y + 18.0, &text, color, list);
                 hits.tag_chips.push((chip.intersect(list), tag));
+                tx += tw + 24.0;
             }
-            y += rows as f32 * CHIP_ROW + 4.0;
+            let _ = (draw_chip, flow_chips, measure_chip);
+            y += CHIP_ROW + 4.0;
         }
 
         let rows = |on| TodoRows {
@@ -112,15 +123,19 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
             w,
             clip: list,
         };
-        let mut last = None;
+        let late_label = t!("writing-tasks-late");
+        let mut last: Option<&str> = None;
         for todo in &open {
             let name = group(todo);
             if last != Some(name) {
                 if last.is_some() {
                     y += GROUP_GAP;
                 }
-                draw_label(app, frame, x, y + 3.0, name, list);
-                y += LABEL_H + 3.0;
+                // Late group has no title per spec.
+                if name != late_label {
+                    draw_label(app, frame, x, y + 3.0, name, list);
+                    y += LABEL_H + 3.0;
+                }
                 last = Some(name);
             }
             let on = todo.day.filter(|&day| day == today);
