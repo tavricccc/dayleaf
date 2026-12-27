@@ -113,6 +113,18 @@ fn capture_takes_lines_and_input_method_text_and_closes_from_the_inside_out() {
 }
 
 #[test]
+fn n_key_opens_capture_on_area_page() {
+    let root = build_demo_notebook("n-key-capture");
+    let mut app = new_demo_app(&root, false);
+    app.go_writing_area(WritingArea::Tasks);
+    app.focus = Focus::Editor;
+    app.pointer.modifiers = Default::default();
+    assert!(!app.writing.capture.open);
+    key(&mut app, Key::Character("n".into()));
+    assert!(app.writing.capture.open);
+}
+
+#[test]
 fn editing_a_todo_in_place_survives_leaving_the_page() {
     let root = build_demo_notebook("todo-inline");
     let mut app = new_demo_app(&root, false);
