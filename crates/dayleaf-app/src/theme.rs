@@ -534,7 +534,7 @@ pub const SETTINGS_DESC_LINE: f32 = 18.0;
 pub const SETTINGS_DESC_LINES: usize = 3;
 
 /// 设置页卡片圆角半径（逻辑像素），统一普通分组、Sync、Keys、Agent 与扩展卡片。
-pub const SETTINGS_CARD_RADIUS: Corners = Corners::leaf(18.0, 6.0);
+pub const SETTINGS_CARD_RADIUS: Corners = Corners::all(20.0);
 /// 嵌在设置卡片顶部的交互演示横幅高度（逻辑像素）。
 pub const SETTINGS_DEMO_H: f32 = 64.0;
 /// 组上方标题行的高度（含与组之间的间距）。
