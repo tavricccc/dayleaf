@@ -190,6 +190,7 @@ pub(crate) fn draw_area_field(
     wrap: AreaWrap,
     placeholder: &str,
     focused: bool,
+    accents: &[std::ops::Range<usize>],
 ) -> Option<Rect> {
     let p = &app.palette;
     let AreaWrap {
@@ -293,12 +294,48 @@ pub(crate) fn draw_area_field(
 
     // 文字：每个显示行一段，从这一行的起点到下一行的起点，去掉行尾的换行符。
     let color = if focused { p.text } else { p.text_muted };
+    let accent_color = app.active_accent().text;
     for (r, &start) in row_starts.iter().enumerate() {
         let end = row_starts.get(r + 1).copied().unwrap_or(display.len());
         let segment = display[start..end].trim_end_matches('\n');
+        let seg_end = start + segment.len();
         let line = band(r as u32);
         if line.bottom() > area.y && line.y < area.bottom() {
-            line_text(frame, line, segment, color);
+            if accents.is_empty() || pl > 0 {
+                line_text(frame, line, segment, color);
+            } else {
+                let mut x = area.x;
+                let mut pos = start;
+                let draw_span = |frame: &mut Frame<'_>, x: f32, text: &str, col: Color| -> f32 {
+                    if text.is_empty() {
+                        return x;
+                    }
+                    if font == FontKind::Ui && (size - app.fonts.ui).abs() < 0.01 {
+                        ui_text(frame, app, x, line, text, col, area)
+                    } else {
+                        let metrics = frame.metrics(font, size);
+                        let baseline = line.y + (line.h + metrics.ascent - metrics.descent) / 2.0;
+                        frame.text(font, size, x, baseline, text, col, area)
+                    }
+                };
+                for range in accents {
+                    if range.end <= pos || range.start >= seg_end {
+                        continue;
+                    }
+                    let a = range.start.max(pos);
+                    let b = range.end.min(seg_end);
+                    if a > pos {
+                        x = draw_span(frame, x, &display[pos..a], color);
+                    }
+                    if b > a {
+                        x = draw_span(frame, x, &display[a..b], accent_color);
+                    }
+                    pos = b;
+                }
+                if pos < seg_end {
+                    draw_span(frame, x, &display[pos..seg_end], color);
+                }
+            }
         }
     }
 

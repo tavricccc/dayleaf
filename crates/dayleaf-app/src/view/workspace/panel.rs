@@ -355,6 +355,7 @@ fn draw_panel_inputs(
             query_wrap,
             t!("workspace-search-placeholder"),
             focused,
+            &[],
         )
     });
 
@@ -399,6 +400,7 @@ fn draw_panel_inputs(
                         replace_wrap,
                         t!("workspace-search-replace-placeholder"),
                         focused,
+                        &[],
                     )
                 });
 

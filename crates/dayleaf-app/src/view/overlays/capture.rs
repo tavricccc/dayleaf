@@ -350,6 +350,11 @@ fn draw_panel(
         CaptureMode::Task => "新增待辦（按 Enter 繼續下一件）…",
         CaptureMode::Note => "開始寫一篇新筆記…",
     };
+    let accents = if mode == CaptureMode::Task {
+        dayleaf_markdown::task_words::task_accent_ranges(input.text(), local_today())
+    } else {
+        Vec::new()
+    };
     let caret = draw_area_field(
         app,
         frame,
@@ -358,6 +363,7 @@ fn draw_panel(
         wrap,
         placeholder,
         parts.focused,
+        &accents,
     );
     if caret.is_some() {
         app.ime.cursor = caret;
