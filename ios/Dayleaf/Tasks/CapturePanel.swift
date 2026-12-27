@@ -41,7 +41,7 @@ private struct Panel: View {
     @Environment(Capture.self) private var capture
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
-    @FocusState private var isWriting: Bool
+    @State private var isWriting = true
     /// What there is to choose from right now.
     @State private var choosing: Choice?
     @State private var isPickingDay = false
@@ -57,17 +57,9 @@ private struct Panel: View {
     var body: some View {
         @Bindable var capture = capture
         VStack(alignment: .leading, spacing: 12) {
-            TextField("", text: $capture.text, axis: .vertical)
-                .font(.system(size: 18, weight: .regular))
-                .lineSpacing(3)
-                .lineLimit(capture.mode == .task ? 1...6 : 3...9)
-                .foregroundStyle(theme.text.color)
-                .tint(theme.accent.fill.color)
-                .focused($isWriting)
+            CaptureField(text: $capture.text, isWriting: $isWriting, mode: capture.mode,
+                         title: capture.title(of: capture.mode), send: sendLine, tab: nextMode)
                 .padding(.horizontal, 10)
-                .accessibilityLabel(capture.title(of: capture.mode))
-                .accessibilityIdentifier("entry")
-                .onChange(of: capture.text) { finishLine(from: $0, to: $1) }
             if capture.mode == .task, let understood = understoodLine, !understood.isEmpty {
                 Text(understood)
                     .interfaceFont(13, style: .footnote)
@@ -138,22 +130,19 @@ private struct Panel: View {
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
-    /// For a task or thought, Return sends the item and keeps the panel open for the next one.
-    private func finishLine(from old: String, to new: String) {
-        func lines(_ text: String) -> Int { text.reduce(0) { $1.isNewline ? $0 + 1 : $0 } }
-        guard capture.mode == .task || capture.mode == .day, lines(new) > lines(old), let end = new.lastIndex(where: \.isNewline)
-        else { return }
-        if capture.todo != nil || capture.thought != nil {
-            capture.text = new.replacing("\n", with: " ")
-            return capture.send()
+    private func sendLine() {
+        guard !capture.isEmpty else { return }
+        capture.send(goesOn: !capture.isChanging)
+        if capture.text.isEmpty { sent += 1 }
+    }
+
+    private func nextMode() {
+        guard !capture.isChanging else { return }
+        switch capture.mode {
+        case .day: capture.mode = .task
+        case .task: capture.mode = .note
+        case .note: capture.mode = .day
         }
-        // Fast typing arrives together with the Return before it.
-        capture.text = String(new[..<end])
-        if !capture.isEmpty {
-            capture.send(goesOn: true)
-            sent += 1
-        }
-        capture.text += new[new.index(after: end)...]
     }
 
     /// What a new note can start from. It ends at the edges of the panel.
