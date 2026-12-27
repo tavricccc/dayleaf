@@ -63,7 +63,8 @@
 
 ## 發佈與後端
 
-- 分支 `feat/cloud-library-home` 備份在 `personal`（`tavricccc/dayleaf`）。絕不推送到 `origin` / DEEIX-AI。
+- 主線是 `main`，推送到 `personal`（`tavricccc/dayleaf`）。絕不推送到 `origin` / DEEIX-AI；本機 `backup/upstream-main` 是上游舊版封存，不要合併。
+- iOS 的介面測試全部一起跑會超過 40 分鐘上限，用 `only` 分兩批跑。iPad 的自動測試還沒跑過。
 - Worker 名稱為 `dayleaf`，部署在 `https://dayleaf.tavric.qzz.io`。D1 和 R2 維持內部名稱 `plinth-sync`，因為 Cloudflare 無法改名。筆記庫的隱藏資料夾改為 `.dayleaf`（雲端資料未使用舊名稱）。部署用 `npm run deploy`，設定在 `cloudflare.config.ts` 和 `wrangler.config.ts`；測試和本機執行讀 `wrangler.jsonc`。
 - 舊的 Worker `plinth-sync` 還開著，用同一個資料庫。所有裝置都換到新網址後可以刪掉。
 - 重新打包 Windows 時，先清掉 `bundle/stage/fonts` 的舊檔。
