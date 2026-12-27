@@ -128,10 +128,14 @@ pub(crate) fn draw_plus_button(app: &mut App, frame: &mut Frame<'_>) {
         app.writing.capture.plus_btn = Rect::default();
         return;
     }
-    let page = if app.layout.editor.w > 0.0 {
-        app.layout.editor
-    } else {
-        app.layout.window
+    let page = {
+        let side = app.layout.sidebar.w;
+        Rect::new(
+            app.layout.window.x + side,
+            app.layout.window.y,
+            (app.layout.window.w - side).max(0.0),
+            app.layout.window.h,
+        )
     };
     let btn = Rect::new(
         (page.right() - PLUS_MARGIN - PLUS_SIZE).round(),
@@ -180,15 +184,15 @@ pub(crate) fn draw_capture_overlay(app: &mut App, frame: &mut Frame<'_>) {
         return;
     }
 
-    let mut content = if app.layout.editor.w > 0.0 {
-        app.layout.editor
-    } else {
-        window
+    let content = {
+        let side = app.layout.sidebar.w;
+        Rect::new(
+            window.x + side,
+            window.y,
+            (window.w - side).max(0.0),
+            window.h,
+        )
     };
-    // The same height on every page, with or without the header of a day.
-    let header_h = app.layout.day_header.h;
-    content.y -= header_h;
-    content.h += header_h;
     let mode = app.writing.capture.mode;
     let panel_w = PANEL_W.min((content.w - 24.0).max(280.0));
     let inner_w = panel_w - 24.0;
@@ -237,7 +241,7 @@ pub(crate) fn draw_capture_overlay(app: &mut App, frame: &mut Frame<'_>) {
     );
     let rest = 22.0 + strip_h + 12.0 + BAR_H + 14.0;
     let room = ((content.h - 32.0 - rest) / AREA_LINE).floor().max(1.0) as usize;
-    let least = if mode == CaptureMode::Task { 2 } else { 2 };
+    let least = 2;
     let lines = wrap.lines().max(least).min(MAX_ROWS).min(room);
     let field_h = (lines as f32 * AREA_LINE).max(52.0);
 

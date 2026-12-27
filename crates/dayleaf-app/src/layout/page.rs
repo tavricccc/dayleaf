@@ -2,8 +2,8 @@
 
 use dayleaf_render::Rect;
 
-/// Height of the title line, down to what follows it.
-pub(crate) const HEAD_H: f32 = 42.0;
+/// Height of the hero header (large number + breathing room), down to what follows it.
+pub(crate) const HEAD_H: f32 = 96.0;
 /// Height of the small words over a group of rows.
 pub(crate) const LABEL_H: f32 = 28.0;
 /// Text size of the pages, and of the quiet words on them.

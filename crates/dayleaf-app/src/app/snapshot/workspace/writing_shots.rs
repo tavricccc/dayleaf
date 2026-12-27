@@ -154,6 +154,11 @@ fn capture_redesign_screenshots() {
         app.set_side_list(crate::app::workspace::SidebarFileMode::Recent);
         show_day(&mut app, 3);
         shoot(&mut app, &format!("empty-day-{theme}"));
+        app.open_capture(Some(CaptureMode::Task));
+        app.writing.capture.input = TextField::with_text("明天買火車票 #旅行", false);
+        paint(&mut app);
+        shoot(&mut app, &format!("add-{theme}"));
+        app.close_capture();
         app.open_picker();
         shoot(&mut app, &format!("search-{theme}"));
         app.close_picker();

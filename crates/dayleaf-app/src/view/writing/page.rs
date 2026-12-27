@@ -89,20 +89,15 @@ impl HeadTools {
     }
 
     pub(crate) fn chip(&mut self, app: &App, frame: &mut Frame<'_>, title: &str) -> Rect {
-        let rect = self.place(measure_chip(frame, title, false));
+        let tw = frame.measure(FontKind::Ui, SMALL, title);
+        let rect = self.place(tw + 12.0);
         let (x, y) = app.page_mouse();
-        let (p, accent) = (&app.palette, app.active_accent());
-        draw_chip(
-            frame,
-            p,
-            accent,
-            rect,
-            None,
-            title,
-            false,
-            rect.contains(x, y),
-            rect,
-        );
+        let color = if rect.contains(x, y) {
+            app.palette.text
+        } else {
+            app.palette.text_muted
+        };
+        frame.text(FontKind::Ui, SMALL, rect.x + 6.0, rect.y + 20.5, title, color, rect);
         rect
     }
 }

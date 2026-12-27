@@ -124,18 +124,18 @@ pub(crate) fn draw_todo_box(
     share: f32,
     clip: Rect,
 ) {
+    let r = BOX * 0.5;
     let rect = snap_rect(
-        Rect::new(center.0 - BOX * 0.5, center.1 - BOX * 0.5, BOX, BOX),
+        Rect::new(center.0 - r, center.1 - r, BOX, BOX),
         frame.scale(),
     );
     if done {
-        frame.rect_clipped(rect, accent.fill, R_BOX, clip);
+        frame.rect_clipped(rect, accent.fill, r, clip);
         draw_mark(frame, center, 9.5, 1.8, share, accent.on_fill, clip);
     } else {
         let line = 1.25;
         let edge = rect.inset(line * 0.5, line * 0.5);
-        let shape =
-            dayleaf_render::rounded_outline(edge.x, edge.y, edge.w, edge.h, R_BOX - line * 0.5);
+        let shape = dayleaf_render::rounded_outline(edge.x, edge.y, edge.w, edge.h, r - line * 0.5);
         frame.stroke(&shape, line, p.text_dim, clip);
     }
 }
