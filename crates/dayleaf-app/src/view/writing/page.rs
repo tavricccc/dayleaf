@@ -7,10 +7,9 @@ use crate::app::App;
 use crate::icons::{self, Direction, UiIcon};
 pub(crate) use crate::layout::page::*;
 use crate::theme::{R_CHIP, RADIUS_ROW};
-use crate::view::writing::bold_text;
 use crate::view::writing::tiles::{draw_chip, measure_chip};
 
-/// Draw the title of a page with a quiet word beside it; returns where they end.
+/// Draw the title of a page (minimal: regular/light large heading, no bold) with a quiet word beside it; returns where they end.
 pub(crate) fn draw_title(
     app: &App,
     frame: &mut Frame<'_>,
@@ -19,9 +18,9 @@ pub(crate) fn draw_title(
     sub: &str,
 ) -> f32 {
     let p = &app.palette;
-    let (size, baseline) = (if area.w < NARROW { 24.0 } else { 26.0 }, area.y + 24.0);
-    let end = bold_text(
-        frame,
+    let (size, baseline) = (if area.w < NARROW { 28.0 } else { 32.0 }, area.y + 26.0);
+    let end = frame.text(
+        FontKind::Ui,
         size,
         area.x + margin(area),
         baseline,
@@ -32,7 +31,7 @@ pub(crate) fn draw_title(
     frame.text(
         FontKind::Ui,
         TEXT,
-        end + 11.0,
+        end + 12.0,
         baseline,
         sub,
         p.text_muted,

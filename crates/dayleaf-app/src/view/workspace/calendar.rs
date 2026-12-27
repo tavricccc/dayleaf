@@ -113,20 +113,14 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     app.writing.calendar.hits = hits;
 }
 
-/// The leaf of a day, soft green once something is written on it.
-fn draw_leaf(app: &App, frame: &mut Frame<'_>, cell: Rect, day: DateKey) {
+/// Minimal day cell: no filled box, just a light hairline at the bottom of each row.
+fn draw_leaf(app: &App, frame: &mut Frame<'_>, cell: Rect, _day: DateKey) {
     let p = &app.palette;
     let mouse = app.page_mouse();
-    let written = app.writing.index.written_days.contains(&day);
-    let fill = if written {
-        app.active_accent().soft
-    } else {
-        p.paper_tokens().card_bg
-    };
-    frame.rounded(cell, fill, R_DAYCARD);
     if cell.contains(mouse.0, mouse.1) {
         frame.rounded(cell, p.ink_wash(), R_DAYCARD);
     }
+    frame.rect(Rect::new(cell.x, cell.bottom(), cell.w, 1.0), p.border);
 }
 
 fn draw_day(
@@ -143,19 +137,41 @@ fn draw_day(
     let (x, w) = (cell.x + 11.0, cell.w - 21.0);
     let number = day.day.to_string();
     let baseline = cell.y + 23.0;
-    if day == today {
-        let number_w = frame.measure_faux(FontKind::Ui, BOLD, TEXT, &number);
-        let badge = Rect::new(x - 5.0, cell.y + 6.0, (number_w + 10.0).max(26.0), 24.0);
-        frame.rounded(badge, accent.fill, R_BADGE);
-        let x = badge.x + (badge.w - number_w) * 0.5;
-        bold_text(frame, TEXT, x, baseline, &number, accent.on_fill, cell);
+    let written = app.writing.index.written_days.contains(&day);
+    let number_w = if day == today {
+        bold_text(frame, TEXT, x, baseline, &number, accent.text, cell) - x
     } else {
-        bold_text(frame, TEXT, x, baseline, &number, p.text, cell);
+        frame.text(FontKind::Ui, TEXT, x, baseline, &number, p.text, cell) - x
+    };
+
+    // Thin 2px line below the number indicating written volume.
+    if written {
+        let chars = app.writing.index.day_excerpt(day).chars().count().min(800) as f32;
+        let line_w = (5.0 + 19.0 * (chars / 800.0).sqrt()).min(w);
+        let line_color = if day == today {
+            accent.fill
+        } else {
+            p.editor_bg.mix(accent.fill, 0.42)
+        };
+        frame.rounded(
+            Rect::new(x, cell.y + 27.0, line_w.max(number_w.min(5.0)), 2.0),
+            line_color,
+            dayleaf_render::Corners::all(1.0),
+        );
     }
 
-    // Whole lines only: two of what was written, then the tasks.
+    // Small dot at the top right for open tasks.
+    if todos.iter().any(|t| !t.done) {
+        frame.rounded(
+            Rect::new(cell.right() - 12.0, cell.y + 11.0, 4.0, 4.0),
+            p.text_muted,
+            dayleaf_render::Corners::all(2.0),
+        );
+    }
+
+    // Whole lines only: two of what was written, then up to two tasks.
     let bottom = cell.bottom() - 6.0;
-    let mut y = cell.y + 32.0;
+    let mut y = cell.y + 34.0;
     let excerpt = app.writing.index.day_excerpt(day).replace('\n', " ");
     if !excerpt.is_empty() {
         let room = ((bottom - y) / LINE).floor().clamp(0.0, 2.0) as usize;
@@ -165,7 +181,7 @@ fn draw_day(
         }
         y += 2.0;
     }
-    for todo in todos.iter().take(3) {
+    for todo in todos.iter().take(2) {
         if y + LINE > bottom {
             break;
         }
@@ -174,9 +190,9 @@ fn draw_day(
         } else {
             (accent.fill, p.text)
         };
-        frame.rounded(Rect::new(x, y + 6.2, 7.0, 7.0), dot, R_BUD);
-        let text = truncate_to_width(frame, FontKind::Ui, SMALL, &todo.text, w - 13.0);
-        frame.text(FontKind::Ui, SMALL, x + 13.0, y + 14.2, &text, ink, cell);
+        frame.rounded(Rect::new(x, y + 6.2, 6.0, 6.0), dot, R_BUD);
+        let text = truncate_to_width(frame, FontKind::Ui, SMALL, &todo.text, w - 12.0);
+        frame.text(FontKind::Ui, SMALL, x + 12.0, y + 14.2, &text, ink, cell);
         y += LINE + 1.5;
     }
 }
@@ -192,27 +208,57 @@ fn draw_small_day(
 ) {
     let p = &app.palette;
     let accent = app.active_accent();
-    draw_leaf(app, frame, cell, day);
-    if chosen {
-        let ring = cell.inset(1.0, 1.0);
-        let shape =
-            dayleaf_render::rounded_outline(ring.x, ring.y, ring.w, ring.h, R_DAYCARD - 1.0);
-        frame.stroke(&shape, 2.0, accent.fill, cell);
+    let mouse = app.page_mouse();
+    if cell.contains(mouse.0, mouse.1) {
+        frame.rounded(cell, p.ink_wash(), R_DAYCARD);
     }
     let number = day.day.to_string();
-    let w = frame.measure_faux(FontKind::Ui, BOLD, TEXT, &number);
     let (cx, cy) = (cell.x + cell.w * 0.5, cell.y + cell.h * 0.5 - 2.0);
-    let mut ink = p.text;
-    if day == today {
-        let badge = Rect::new(cx - 14.0, cy - 12.5, 28.0, 25.0);
-        frame.rounded(badge, accent.fill, R_BADGE);
-        ink = accent.on_fill;
+    let shown = chosen || day == today;
+    let ink = if chosen {
+        accent.text
+    } else if day == today {
+        accent.text
+    } else {
+        p.text
+    };
+    let w = if shown {
+        frame.measure_faux(FontKind::Ui, BOLD, TEXT, &number)
+    } else {
+        frame.measure(FontKind::Ui, TEXT, &number)
+    };
+    if shown {
+        bold_text(frame, TEXT, cx - w * 0.5, cy + 5.4, &number, ink, cell);
+    } else {
+        frame.text(
+            FontKind::Ui,
+            TEXT,
+            cx - w * 0.5,
+            cy + 5.4,
+            &number,
+            ink,
+            cell,
+        );
     }
-    bold_text(frame, TEXT, cx - w * 0.5, cy + 5.4, &number, ink, cell);
+    if app.writing.index.written_days.contains(&day) {
+        let chars = app.writing.index.day_excerpt(day).chars().count().min(800) as f32;
+        let line_w = (5.0 + 19.0 * (chars / 800.0).sqrt()).min(cell.w - 8.0);
+        let line_color = if shown {
+            accent.fill
+        } else {
+            p.editor_bg.mix(accent.fill, 0.42)
+        };
+        frame.rounded(
+            Rect::new(cx - line_w * 0.5, cell.bottom() - 10.0, line_w, 2.0),
+            line_color,
+            dayleaf_render::Corners::all(1.0),
+        );
+    }
     if todos.iter().any(|todo| !todo.done) {
-        let bud = Rect::new(cx - 2.5, cell.bottom() - 10.0, 5.0, 5.0);
-        frame.rounded(bud, accent.fill, R_BUD);
+        let dot = Rect::new(cx + w * 0.5 + 3.0, cy - 8.0, 4.0, 4.0);
+        frame.rounded(dot, p.text_muted, dayleaf_render::Corners::all(2.0));
     }
+    let _ = (R_BADGE, R_CARD);
 }
 
 /// The chosen day under a small month: what was written, which opens it, and its tasks.
