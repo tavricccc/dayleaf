@@ -18,7 +18,15 @@ pub(crate) fn draw_hero_header(
     line1: &str,
     line2: &str,
 ) -> f32 {
-    draw_hero_header_with_color(app, frame, area, number, line1, line2, app.palette.text_muted)
+    draw_hero_header_with_color(
+        app,
+        frame,
+        area,
+        number,
+        line1,
+        line2,
+        app.palette.text_muted,
+    )
 }
 
 /// Same as [`draw_hero_header`], with a custom colour for line 2.
