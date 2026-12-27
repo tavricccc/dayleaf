@@ -2,6 +2,8 @@
 
 A day-by-day notebook of plain Markdown files: today's page, diary, tasks, and notes. Runs on Windows, iPhone/iPad, and the web, with an optional self-hosted sync server on Cloudflare Workers and MCP tools.
 
+Today shows a week that expands into a month, followed by quick thoughts and the diary. Open Tasks for your task list. In Notes, open the 日記 folder to browse past entries by date. Opening an entry there keeps you in Notes.
+
 [中文](README.zh-CN.md)
 
 ## Build

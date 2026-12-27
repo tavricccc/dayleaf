@@ -4,7 +4,7 @@ Windows, iOS and the web share one design. `mock/` holds the approved pictures o
 in a browser (light and dark): `phone.html`, `phone-notes-add.html` (the panel of the plus button, and
 notes) and `desktop.html`. Their CSS has the exact values. When this text and a mock differ, the mock wins.
 
-Minimal and elegant. One flat ground, one large thin number on each screen, thin lines, much space, and
+Minimal and elegant. One flat ground, a compact date heading on Today and a thin count on list screens, thin lines, much space, and
 the user's words. Colour only where it means something. What floats is glass on iOS and paper elsewhere; what can be picked up is paper
 with a soft shadow. Nothing else has a surface.
 
@@ -30,7 +30,7 @@ with a soft shadow. Nothing else has a surface.
 | late | `#B8562C` | `#F0A070` |
 | danger | `#C2372E` | `#FF7F74` |
 | accent (leaf) | `#3F7A56` | `#9ED3B2` |
-| quiet accent (lines of written days) | `#A9C4B3` | `#4C6A58` |
+| quiet accent | `#A9C4B3` | `#4C6A58` |
 
 The user's other accent colours keep working: accent and quiet accent are mixed from the hue in the same
 proportions. Accent is used for: the shown day, the chosen tab's icon, dates and tags understood while
@@ -66,27 +66,20 @@ and small marks. All corners equal (continuous on iOS).
 
 ## Places
 
-Four, always in this order: **Today, Calendar, Tasks, Notes**.
+The three destinations are **Today, Tasks, Notes**, in that order.
 
-Phone: a glass capsule at the bottom left with the four icons and **no text** (accessibility labels stay), a
+Phone: a glass capsule at the bottom left with the three icons and **no text** (accessibility labels stay), a
 round glass plus button at the bottom right. Search and more (with settings) are quiet icons at the top right.
 Wide windows (Windows, web, iPad): a side column of 216 on the same ground behind one hairline: search, the
-four places with icon and name, recent notes, settings at the bottom; the plus button at the bottom right.
+three places with icon and name, recent notes, settings at the bottom; the plus button at the bottom right.
 The icons at the top right do not repeat search there.
 
-- **Today**: number = day; beside it month and weekday. Below, the **rhythm**: one thin line for each day of the
-  month, its height how much was written that day (`5 + 33 * sqrt(min(characters, 800) / 800)` px, 2 px faint
-  when nothing). The shown day is accent and 44 high. A dot below means open tasks. Dragging along it shows the day
-  under the finger at once with a light tick on iOS; a click or tap picks the nearest day; the arrow keys move
-  by a day; a swipe on the diary may keep moving by a day. The touch area is at least 60 high. It ends at the
-  month; the number itself opens the calendar, and when another day than today is shown a quiet `今天` stands at
-  the top right to come back. It replaces the week row. Then the diary, written straight on the ground, a hairline,
-  tasks, a hairline, thoughts with their time. No titles above the two lists. Wide: diary left, tasks and thoughts in
-  a 340 column right of a hairline.
-- **Calendar**: number = month; `月` and the year. Days are light numbers without cells; below each a 2 px line
-  whose width shows how much was written (`5 + 19 * sqrt(min(characters, 800) / 800)`), a small dot at the top right
-  for open tasks. The shown day is accent and medium. Phone: the shown day is summed up under a hairline. Wide: each
-  day also shows the first words of the diary and up to two tasks in small text, rows separated by hairlines.
+- **Today** opens the selected day's diary. Show one Sunday-first week with weekday names and seven date
+  buttons. Emphasize the selected date and mark days that have a diary or quick thoughts with a dot.
+  Press the date heading to expand or collapse the month in place. Browsing months keeps the current
+  diary open. Choosing a date opens that day and returns to the week. Keep a shortcut back to today.
+  Show quick thoughts with their times first, then a fine rule and the diary in a single column at every
+  width. Omit the thoughts and rule when there are none. The task list belongs on Tasks.
 - **Tasks**: number = open tasks; `待辦` and, only if there are any, `n 件過期` in late. Tags as plain words in a
   row (chosen: accent, medium). Late first without a title, then Today, Next, No date, and Done folded. A row: a 20 pt
   ring, the text, date or tag at the right in small soft text.
@@ -94,8 +87,8 @@ The icons at the top right do not repeat search there.
   170 to 220 as fit when wide): folders first, as real folders with a tab and the first notes looking out of them, then
   each note as a small sheet of paper, 1.12 wide to 1 high, that shows how it begins and fades out at its foot. Name (medium 15)
   and date (13, soft) stand **below** the sheet, not in it. Folders lift and open a little when pressed or
-  dragged over. The old folder is in Git: `git show 9b401928:ios/Dayleaf/Library/FolderCard.swift`, `NoteCard.swift`,
-  `Miniature.swift`.
+  dragged over. Include the 日記 folder even when all its files are dated. Sort entries by diary date,
+  newest first by default. Open them as notes in that folder so Back returns to the same place.
 
 ## The plus button
 
@@ -104,7 +97,7 @@ dim. A text field, below it the segments 隨手記, 待辦, 筆記, at the right
 note: go on in the full window) and a round send button in ink. It starts with 待辦 on Tasks, 筆記 on Notes, else
 隨手記; on a day that is shown, what is added belongs to that day. `明天`, `週三`, `1/5` and `#tag` turn accent as they are
 understood. Return sends a task or thought and the panel stays open for the next one; Escape or a tap outside closes it
-and keeps the text. Tab switches the segment. It replaces the entry line at the bottom of Today and Tasks.
+and keeps the text. Tab switches the segment. On iOS the entry line on Today defaults to quick thoughts and remembers the last choice.
 
 ## Everything else
 
