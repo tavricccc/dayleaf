@@ -321,6 +321,25 @@ fn draw_page(
             );
             let said = ellipsize(frame, &said, TEXT, grid.body.w);
             draw_none(app, frame, grid.body.x, grid.body.y + 2.0, &said, grid.body);
+            if page.error.is_none() {
+                let label = t!("workspace-tip-new-note");
+                let w = frame.measure(FontKind::Ui, SMALL, label) + 28.0;
+                let btn = Rect::new(grid.body.x, grid.body.y + 42.0, w, 32.0);
+                let hot = live && app.pointer.hover == Hover::Library(LibraryTarget::CreateNote);
+                frame.rounded(btn, if hot { p.ink_wash() } else { p.sidebar_bg }, R_CARD);
+                let metrics = frame.metrics(FontKind::Ui, SMALL);
+                let baseline = btn.y + (btn.h + metrics.ascent - metrics.descent) / 2.0;
+                frame.text(
+                    FontKind::Ui,
+                    SMALL,
+                    btn.x + 14.0,
+                    baseline,
+                    label,
+                    p.text,
+                    btn,
+                );
+                hits.push((btn, LibraryTarget::CreateNote));
+            }
             return;
         }
         for index in grid.visible(scroll) {

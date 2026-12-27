@@ -51,9 +51,11 @@ fn library_browses_real_folders_and_returns_to_the_same_notes() {
 
     let folder_card = hit(&app, LibraryTarget::Card(0));
     let paper = hit(&app, LibraryTarget::Card(1));
-    // A folder is a chip over the cards of the notes.
-    assert_eq!((folder_card.h, paper.h), (40.0, 172.0));
-    assert!(folder_card.bottom() < paper.y && folder_card.w < paper.w);
+    // Folders sit in the same grid as note cards.
+    assert_eq!(folder_card.h, paper.h);
+    assert_eq!(folder_card.w, paper.w);
+    assert_eq!(folder_card.y, paper.y);
+    assert!(folder_card.right() < paper.x);
     press(&mut app, folder_card);
     assert_eq!(
         app.editor.root(),
