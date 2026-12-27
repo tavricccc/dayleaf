@@ -63,12 +63,12 @@ struct Accent: Equatable {
             fill = hue == .leaf ? UIColor(hex: 0x9ED3B2) : hue.ui.mixed(with: .white, share: 0.64)
             soft = hue.ui.mixed(with: paper, share: 0.26)
             text = fill
-            quiet = hue.ui.mixed(with: paper, share: 0.42)
+            quiet = hue == .leaf ? UIColor(hex: 0x4C6A58) : hue.ui.mixed(with: paper, share: 0.42)
         } else {
             fill = hue.ui
             soft = hue.ui.mixed(with: paper, share: 0.15)
             text = hue.ui
-            quiet = hue.ui.mixed(with: paper, share: 0.4)
+            quiet = hue == .leaf ? UIColor(hex: 0xA9C4B3) : hue.ui.mixed(with: paper, share: 0.4)
         }
     }
 

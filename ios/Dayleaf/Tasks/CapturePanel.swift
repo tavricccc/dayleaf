@@ -71,7 +71,7 @@ private struct Panel: View {
                     .accessibilityIdentifier("entryDay")
             }
             if capture.mode == .task, choosing != nil || capture.day != nil || !capture.tags.isEmpty { options }
-            HStack(spacing: 8) {
+            HStack(spacing: 4) {
                 if let todo = capture.todo {
                     delete { library.delete(todo) }
                 } else if let thought = capture.thought {
@@ -173,7 +173,9 @@ private struct Panel: View {
     private var modes: some View {
         HStack(spacing: 0) {
             ForEach(Capture.Mode.allCases, id: \.self) { mode in
-                SegmentButton(title: capture.title(of: mode), isOn: capture.mode == mode) { capture.mode = mode }
+                SegmentButton(title: capture.title(of: mode), isOn: capture.mode == mode, inset: 7) {
+                    capture.mode = mode
+                }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

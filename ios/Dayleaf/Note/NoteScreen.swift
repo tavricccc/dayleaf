@@ -74,7 +74,6 @@ struct NoteScreen: View {
         return AnyView(
             DayPanel(day: day)
                 .padding(.vertical, 8)
-                .background(theme.panel, in: Leaf.panel)
                 .environment(library).environment(capture).environment(appearance).environment(\.theme, theme)
                 .environment(\.openURL, OpenURLAction { follow($0.absoluteString); return .handled }))
     }
@@ -122,7 +121,7 @@ struct NoteScreen: View {
     private var page: some View {
         HStack(spacing: 0) {
             paper
-            if let day, isBeside { DaySide(day: day).frame(width: max(300, width * 0.4)) }
+            if let day, isBeside { DaySide(day: day) }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
