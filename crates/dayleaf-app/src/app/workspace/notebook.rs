@@ -189,9 +189,9 @@ impl App {
                 let (search_x, search_y) = if side.y > 0.5 {
                     (side.x + 10.0, side.y + 10.0)
                 } else {
-                    (self.layout.sidebar_button.right() + 6.0, CARD_MARGIN)
+                    (self.layout.sidebar_button.right() + 6.0, 10.0)
                 };
-                nav.search = Rect::new(search_x, search_y, right - search_x, 32.0).intersect(side);
+                nav.search = Rect::new(search_x, search_y, right - search_x, 36.0).intersect(side);
 
                 let footer = Rect::new(
                     side.x,

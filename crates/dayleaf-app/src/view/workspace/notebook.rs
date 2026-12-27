@@ -59,7 +59,7 @@ pub(super) fn draw_search_field(app: &App, frame: &mut Frame<'_>) {
     let hovered = app.shell_hovered(field, clip);
     let side_bg = crate::view::workspace_sidebar_bg(app);
     let fill = over(side_bg, p.sidebar_search_bg(hovered));
-    frame.rect_clipped(field, fill, RADIUS_ROW, clip);
+    frame.rect_clipped(field, fill, field.h * 0.5, clip);
     let color = p.text_muted;
     let at = (field.x + 17.0, center(field).1);
     icons::ui(frame, icons::UiIcon::Search, at, 15.0, color, field);
