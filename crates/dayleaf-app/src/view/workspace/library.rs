@@ -12,7 +12,7 @@ use crate::app::workspace::library::{
 };
 use crate::app::workspace::writing::{WritingArea, diary_day_of, local_today};
 use crate::view::writing::bold_text;
-use crate::view::writing::page::{HeadTools, SMALL, TEXT, draw_none, draw_title, margin};
+use crate::view::writing::page::{HeadTools, SMALL, TEXT, draw_hero_header, draw_none, margin};
 use crate::view::writing::tiles::truncate_to_width;
 
 /// Size of the name of the page.
@@ -50,7 +50,6 @@ pub(super) fn draw_home_button(app: &App, frame: &mut Frame<'_>) {
 pub(in crate::view) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     let area = app.layout.editor;
     let root = app.library_root().map(Path::to_path_buf);
-    measure_chips(frame, &mut app.library.cards);
 
     if app.library.transition.is_some() {
         draw_transition(app, frame, area, root.as_deref());
@@ -255,19 +254,6 @@ struct Page<'a> {
     loading: bool,
 }
 
-/// Give each chip the width of its folder icon, name and count.
-fn measure_chips(frame: &mut Frame<'_>, cards: &mut [Card]) {
-    for card in cards {
-        if let CardContent::Folder(count) = card.content {
-            let count = count.map(|n| n.to_string()).unwrap_or_default();
-            let count_w = frame.measure(FontKind::Ui, SMALL, &count);
-            let name = frame.measure(FontKind::Ui, TEXT, &card.name).min(220.0);
-            let gap = if count.is_empty() { 0.0 } else { 7.0 };
-            card.chip_w = (CHIP_PAD * 2.0 + CHIP_ICON + 9.0 + name + gap + count_w).ceil() + 1.0;
-        }
-    }
-}
-
 fn draw_live(
     app: &App,
     frame: &mut Frame<'_>,
@@ -321,6 +307,25 @@ fn draw_page(
             );
             let said = ellipsize(frame, &said, TEXT, grid.body.w);
             draw_none(app, frame, grid.body.x, grid.body.y + 2.0, &said, grid.body);
+            if page.error.is_none() {
+                let label = t!("workspace-tip-new-note");
+                let w = frame.measure(FontKind::Ui, SMALL, label) + 28.0;
+                let btn = Rect::new(grid.body.x, grid.body.y + 42.0, w, 32.0);
+                let hot = live && app.pointer.hover == Hover::Library(LibraryTarget::CreateNote);
+                frame.rounded(btn, if hot { p.ink_wash() } else { p.sidebar_bg }, R_CARD);
+                let metrics = frame.metrics(FontKind::Ui, SMALL);
+                let baseline = btn.y + (btn.h + metrics.ascent - metrics.descent) / 2.0;
+                frame.text(
+                    FontKind::Ui,
+                    SMALL,
+                    btn.x + 14.0,
+                    baseline,
+                    label,
+                    p.text,
+                    btn,
+                );
+                hits.push((btn, LibraryTarget::CreateNote));
+            }
             return;
         }
         for index in grid.visible(scroll) {
@@ -345,15 +350,7 @@ fn draw_page(
             if let CardContent::Folder(count) = card.content {
                 let icon = folder_icon_of(app, root, &card.path);
                 let takes = live && app.library.drop_over_folder() == Some(card.path.as_path());
-                brush.folder(
-                    frame,
-                    app.active_accent(),
-                    rect,
-                    &card.name,
-                    count,
-                    icon,
-                    takes,
-                );
+                brush.folder(frame, app.active_accent(), rect, card, count, icon, takes);
             } else {
                 let picture = page.attachments.get(&card.path).map(std::sync::Arc::as_ref);
                 brush.note(
@@ -394,8 +391,8 @@ fn draw_head(
             dayleaf_editor::display_name(folder).into_owned()
         }
     };
-    let add = HeadTools::new(area).icon(app, frame, icons::UiIcon::Plus);
-    hits.push((add, LibraryTarget::CreateNote));
+    let add = Rect::new(area.right() - margin(area), area.y, 0.0, 0.0);
+    let _ = HeadTools::new;
 
     let name = folder.map_or_else(home, name_of);
     let (left, right) = (area.x + margin(area), add.x - 12.0);
@@ -403,8 +400,15 @@ fn draw_head(
         .filter(|folder| Some(*folder) != root)
         .and_then(Path::parent);
     let Some(parent) = parent else {
-        let name = truncate_to_width(frame, FontKind::Ui, TITLE, &name, right - left);
-        draw_title(app, frame, area, &name, "");
+        let count = app.library.cards.len();
+        let line1 = home();
+        let line2 = if folder.is_some() && folder != root {
+            name.clone()
+        } else {
+            "最近修改".to_owned()
+        };
+        draw_hero_header(app, frame, area, &count.to_string(), &line1, &line2);
+        let _ = (left, right, TITLE);
         return;
     };
     let baseline = area.y + 24.0;
@@ -532,43 +536,127 @@ impl CardBrush<'_> {
         frame: &mut Frame<'_>,
         accent: dayleaf_theme::Accent,
         rect: Rect,
-        name: &str,
+        card: &Card,
         count: Option<usize>,
         icon: crate::app::workspace::writing::FolderIcon,
         takes: bool,
     ) {
-        let (fill, ink, quiet) = if takes {
-            (accent.fill, accent.on_fill, accent.on_fill)
+        let p = self.p;
+        let dark = p.dark;
+        let folder_bg = if dark {
+            Color::hex(0x1D201E)
         } else {
-            (accent.soft, accent.text, self.p.text_muted)
+            Color::hex(0xF3F4F2)
         };
-        frame.rect_clipped(rect, fill, R_FOLDER, self.clip);
-        if self.hot && !takes {
-            frame.rect_clipped(rect, self.p.ink_wash(), R_FOLDER, self.clip);
+        let paper_bg = if dark {
+            Color::hex(0x161817)
+        } else {
+            Color::hex(0xFFFFFF)
+        };
+        let edge = if dark {
+            Color::hex(0xFFFFFF).alpha(0.08)
+        } else {
+            Color::hex(0x000000).alpha(0.07)
+        };
+        let lift = if self.hot || takes { -4.0 } else { 0.0 };
+        let label_h = 44.0;
+        let body = Rect::new(rect.x, rect.y, rect.w, (rect.h - label_h).max(40.0));
+
+        // Back plate + left tab with soft blurred paper shadow.
+        let tab = Rect::new(body.x, body.y + 4.0, (body.w * 0.40).max(44.0), 18.0);
+        let back = Rect::new(body.x, body.y + 12.0, body.w, (body.h - 12.0).max(20.0));
+        draw_card(frame, p, back, R_FOLDER, folder_bg);
+        frame.rect_clipped(tab, folder_bg, R_FOLDER, self.clip);
+
+        // Two peeking paper sheets inside the folder.
+        let p2 = Rect::new(
+            body.x + 20.0,
+            body.y + 16.0 + lift,
+            (body.w - 40.0).max(10.0),
+            (body.h - 24.0).max(10.0),
+        );
+        let p1 = Rect::new(
+            body.x + 12.0,
+            body.y + 24.0 + lift * 0.6,
+            (body.w - 24.0).max(10.0),
+            (body.h - 32.0).max(10.0),
+        );
+        frame.rect_clipped(p2, paper_bg, R_CARD, self.clip);
+        frame.rect_clipped(p1, paper_bg, R_CARD, self.clip);
+        let p1_edge = dayleaf_render::rounded_outline(p1.x, p1.y, p1.w, p1.h, R_CARD);
+        frame.stroke(&p1_edge, 1.0, edge, self.clip);
+        if let Some((title, lines)) = &card.inside {
+            let (x, w) = (p1.x + 12.0, (p1.w - 24.0).max(0.0));
+            let shown = truncate_to_width(frame, FontKind::Ui, SMALL, title, w);
+            frame.text(
+                FontKind::Ui,
+                SMALL,
+                x,
+                p1.y + 19.0,
+                &shown,
+                p.text,
+                self.clip,
+            );
+            let rest = Rect::new(x, p1.y + 24.0, w, (p1.h - 24.0).max(0.0));
+            self.excerpt(frame, rest, lines, title);
         }
-        let middle = center(rect).1;
-        let mut x = rect.x + CHIP_PAD;
-        let at = (x + CHIP_ICON * 0.5, middle);
-        icons::ui(frame, icon.ui_icon(), at, CHIP_ICON, ink, self.clip);
-        x += CHIP_ICON + 9.0;
-        let count = count.map(|n| n.to_string()).unwrap_or_default();
-        let count_w = frame.measure(FontKind::Ui, SMALL, &count);
-        let end = rect.right() - CHIP_PAD - count_w;
-        let gap = if count.is_empty() { 0.0 } else { 6.0 };
-        let name = truncate_to_width(frame, FontKind::Ui, TEXT, name, end - gap - x);
-        frame.text(FontKind::Ui, TEXT, x, middle + 5.4, &name, ink, self.clip);
-        frame.text(
-            FontKind::Ui,
-            SMALL,
-            end,
-            middle + 5.0,
-            &count,
-            quiet,
+
+        // Front flap.
+        let front_y = body.y + (body.h * 0.44).max(24.0);
+        let front = Rect::new(body.x, front_y, body.w, (body.bottom() - front_y).max(16.0));
+        frame.rect_clipped(front, folder_bg, R_FOLDER, self.clip);
+        let front_edge =
+            dayleaf_render::rounded_outline(front.x, front.y, front.w, front.h, R_FOLDER);
+        frame.stroke(
+            &front_edge,
+            1.0,
+            if takes { accent.fill } else { edge },
             self.clip,
         );
+
+        // Draw the user's chosen folder icon quietly inside the front flap only if non-default.
+        if icon != crate::app::workspace::writing::FolderIcon::Folder {
+            icons::ui(
+                frame,
+                icon.ui_icon(),
+                (front.x + 22.0, front.y + front.h * 0.5),
+                16.0,
+                if takes {
+                    accent.fill
+                } else {
+                    p.text_muted.alpha(0.75)
+                },
+                self.clip,
+            );
+        }
+
+        // Name (15) and count (13 soft) below the folder, with ~9px breathing room below the sheet.
+        let label_y = body.bottom() + 24.0;
+        let name = truncate_to_width(frame, FontKind::Ui, 15.0, &card.name, rect.w);
+        frame.text(
+            FontKind::Ui,
+            15.0,
+            rect.x,
+            label_y,
+            &name,
+            p.text,
+            self.clip,
+        );
+        if let Some(n) = count {
+            frame.text(
+                FontKind::Ui,
+                13.0,
+                rect.x,
+                label_y + 18.0,
+                &n.to_string(),
+                p.text_muted,
+                self.clip,
+            );
+        }
     }
 
-    /// Draw a note, or another file, as its name, what is in it, and when it was changed.
+    /// Draw a note as a paper sheet with a soft visible shadow, text fading at the foot,
+    /// and its name (15) and date (13 soft) below the sheet.
     fn note(
         &self,
         frame: &mut Frame<'_>,
@@ -579,18 +667,34 @@ impl CardBrush<'_> {
         wave: f32,
     ) {
         let (p, clip) = (self.p, self.clip);
-        frame.rect_clipped(rect, p.paper_tokens().card_bg, R_CARD, clip);
-        if self.hot {
-            frame.rect_clipped(rect, p.ink_wash(), R_CARD, clip);
-        }
-        let (name, words) = card_words(card, today);
-        let (x, w) = (rect.x + CARD_PAD, (rect.w - 2.0 * CARD_PAD).max(0.0));
-        let name = truncate_to_width(frame, FontKind::Ui, 16.0, &name, w);
-        bold_text(frame, 16.0, x, rect.y + 33.0, &name, p.text, clip);
-        let foot = rect.bottom() - 17.0;
-        frame.text(FontKind::Ui, SMALL, x, foot, &words, p.text_muted, clip);
+        let dark = p.dark;
+        let paper_bg = if dark {
+            Color::hex(0x161817)
+        } else {
+            Color::hex(0xFFFFFF)
+        };
+        let edge = if dark {
+            Color::hex(0xFFFFFF).alpha(0.08)
+        } else {
+            Color::hex(0x000000).alpha(0.07)
+        };
+        let label_h = 44.0;
+        let sheet = Rect::new(rect.x, rect.y, rect.w, (rect.h - label_h).max(40.0));
 
-        let inside = Rect::new(x, rect.y + 44.0, w, LINE * 4.0);
+        // Soft blurred paper shadow matching the plus button and add panel.
+        draw_card(frame, p, sheet, R_CARD, paper_bg);
+
+        // Paper sheet + thin edge.
+        frame.rect_clipped(sheet, paper_bg, R_CARD, clip);
+        if self.hot {
+            frame.rect_clipped(sheet, p.ink_wash(), R_CARD, clip);
+        }
+        let outline = dayleaf_render::rounded_outline(sheet.x, sheet.y, sheet.w, sheet.h, R_CARD);
+        frame.stroke(&outline, 1.0, edge, clip);
+
+        let (name, words) = card_words(card, today);
+        let (x, w) = (sheet.x + 14.0, (sheet.w - 28.0).max(0.0));
+        let inside = Rect::new(x, sheet.y + 14.0, w, (sheet.h - 24.0).max(0.0));
         match (&card.content, picture) {
             (CardContent::Note(lines), _) => self.excerpt(frame, inside, lines, &card.name),
             (CardContent::TodayDiary(_), _) => {
@@ -620,6 +724,21 @@ impl CardBrush<'_> {
             (_, Some(AttachmentPreview::Json(excerpt))) => self.json(frame, inside, excerpt),
             _ => {}
         }
+
+        // Name (15) and date (13 soft) below the sheet.
+        let label_y = sheet.bottom() + 24.0;
+        let name = truncate_to_width(frame, FontKind::Ui, 15.0, &name, rect.w);
+        frame.text(FontKind::Ui, 15.0, rect.x, label_y, &name, p.text, clip);
+        frame.text(
+            FontKind::Ui,
+            13.0,
+            rect.x,
+            label_y + 18.0,
+            &words,
+            p.text_muted,
+            clip,
+        );
+        let _ = CARD_PAD;
     }
 
     /// Draw the first four lines of a note; the last one fades when there is more.
@@ -645,8 +764,9 @@ impl CardBrush<'_> {
             };
             let wrapped =
                 crate::layout::wrap_text(text, area.w, |s| frame.measure(FontKind::Ui, SMALL, s));
+            let max_rows = (area.h / LINE).floor().max(1.0) as usize;
             for line in wrapped {
-                if row == 4 {
+                if row >= max_rows {
                     self.fade_last_line(frame, area, clip);
                     return;
                 }
@@ -673,10 +793,15 @@ impl CardBrush<'_> {
             (area.right(), bottom),
             (area.x, bottom),
         ];
-        let ground = if self.hot {
-            over(self.p.paper_tokens().card_bg, self.p.ink_wash())
+        let paper_bg = if self.p.dark {
+            Color::hex(0x161817)
         } else {
-            self.p.paper_tokens().card_bg
+            Color::hex(0xFFFFFF)
+        };
+        let ground = if self.hot {
+            over(paper_bg, self.p.ink_wash())
+        } else {
+            paper_bg
         };
         frame.polygon_gradient(&corners, (top, ground.alpha(0.0)), (bottom, ground), clip);
     }

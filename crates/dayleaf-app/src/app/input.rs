@@ -390,7 +390,7 @@ impl App {
             OpenTodayDiary => self.open_today_diary(),
             PrevDay => self.step_active_day(-1),
             NextDay => self.step_active_day(1),
-            ToggleDayPart => self.toggle_entry_focus(),
+            ToggleDayPart => self.open_capture(None),
             NewWindow => self.new_window(None),
             OpenFile => self.pick(Pick::Open),
             OpenFolder => self.pick(Pick::OpenFolder),
@@ -808,8 +808,7 @@ impl App {
             return false;
         }
         if self.area_page_shown()
-            && (matches!(self.focus, Focus::TaskInline | Focus::Entry)
-                && action.shows_open_document()
+            && (matches!(self.focus, Focus::TaskInline) && action.shows_open_document()
                 || self.focus == Focus::Editor && action.needs_open_document())
         {
             return false;

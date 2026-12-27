@@ -5,7 +5,7 @@ use dayleaf_theme::Accent;
 
 use super::snap_rect;
 use crate::icons::{self, UiIcon};
-use crate::theme::{Palette, R_BOX, R_CHIP};
+use crate::theme::{Palette, R_CHIP};
 
 /// Visual state for interactive tiles, chips, and buttons.
 #[derive(Debug, Clone, Copy, Default)]
@@ -51,50 +51,6 @@ pub(crate) fn draw_action_tile(
         icons::ui(frame, icon, (rect.x + 17.5, cy), 15.0, fg, clip);
         frame.text(FontKind::Ui, 13.0, rect.x + 31.0, cy + 4.5, label, fg, clip);
     });
-}
-
-/// Width of a `SegmentButton`.
-pub(crate) fn measure_segment_button(frame: &mut Frame<'_>, title: &str, count: usize) -> f32 {
-    let mut w = 24.0 + frame.measure(FontKind::Ui, 13.0, title);
-    if count > 0 {
-        let s = count.to_string();
-        w += 5.0 + frame.measure(FontKind::Ui, 12.0, &s);
-    }
-    w.max(44.0)
-}
-
-/// Draw one of a few words to choose from (height 32, `R_CHIP`).
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn draw_segment_button(
-    frame: &mut Frame<'_>,
-    p: &Palette,
-    accent: Accent,
-    rect: Rect,
-    title: &str,
-    count: usize,
-    selected: bool,
-    hovered: bool,
-    clip: Rect,
-) {
-    if selected {
-        frame.rect_clipped(rect, accent.soft, R_CHIP, clip);
-    } else if hovered {
-        frame.rect_clipped(rect, p.ink_wash(), R_CHIP, clip);
-    }
-    let fg = if selected { accent.text } else { p.text_muted };
-    let cy = rect.y + rect.h * 0.5;
-    let mut x = rect.x + 12.0;
-    let total_w = measure_segment_button(frame, title, count);
-    if total_w < rect.w {
-        x = rect.x + (rect.w - (total_w - 24.0)) * 0.5;
-    }
-    frame.text(FontKind::Ui, 13.0, x, cy + 4.5, title, fg, clip);
-    x += frame.measure(FontKind::Ui, 13.0, title);
-    if count > 0 {
-        x += 5.0;
-        let s = count.to_string();
-        frame.text(FontKind::Ui, 12.0, x, cy + 4.0, &s, fg.alpha(0.62), clip);
-    }
 }
 
 /// Measure a `Chip` width (height >= 30, horizontal padding 12).
@@ -168,18 +124,18 @@ pub(crate) fn draw_todo_box(
     share: f32,
     clip: Rect,
 ) {
+    let r = BOX * 0.5;
     let rect = snap_rect(
-        Rect::new(center.0 - BOX * 0.5, center.1 - BOX * 0.5, BOX, BOX),
+        Rect::new(center.0 - r, center.1 - r, BOX, BOX),
         frame.scale(),
     );
     if done {
-        frame.rect_clipped(rect, accent.fill, R_BOX, clip);
+        frame.rect_clipped(rect, accent.fill, r, clip);
         draw_mark(frame, center, 9.5, 1.8, share, accent.on_fill, clip);
     } else {
         let line = 1.25;
         let edge = rect.inset(line * 0.5, line * 0.5);
-        let shape =
-            dayleaf_render::rounded_outline(edge.x, edge.y, edge.w, edge.h, R_BOX - line * 0.5);
+        let shape = dayleaf_render::rounded_outline(edge.x, edge.y, edge.w, edge.h, r - line * 0.5);
         frame.stroke(&shape, line, p.text_dim, clip);
     }
 }

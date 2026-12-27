@@ -194,6 +194,7 @@
           <!-- The fonts of notes, Resource Han Rounded being the default; dayleaf looks for them in fonts\ beside dayleaf.exe. -->
           <Directory Id="FONTSFOLDER" Name="fonts">
             <Component Id="NoteFont" Guid="*" Win64="yes">
+              <File Id="SweiInterLight" Source="$(var.Source)\fonts\SweiInter-Light.ttf"/>
               <File Id="SweiInterRegular" Source="$(var.Source)\fonts\SweiInter-Regular.ttf" KeyPath="yes"/>
               <File Id="SweiInterBold" Source="$(var.Source)\fonts\SweiInter-Bold.ttf"/>
               <File Id="SweiInterLicense" Source="$(var.Source)\fonts\OFL.txt"/>

@@ -7,7 +7,6 @@
 )]
 
 pub(crate) mod capture;
-pub(crate) mod entry;
 pub(crate) mod index;
 pub(crate) mod input;
 
@@ -25,7 +24,6 @@ use dayleaf_markdown::todos::{
 use dayleaf_render::Rect;
 
 pub(crate) use capture::CaptureState;
-pub(crate) use entry::EntryState;
 pub(crate) use index::WritingIndex;
 
 use crate::app::{App, Focus};
@@ -372,7 +370,6 @@ pub(crate) struct WritingState {
     pub area_active: bool,
     pub index: WritingIndex,
     pub capture: CaptureState,
-    pub entry: EntryState,
     /// The todo being edited in its row, on whichever page it is.
     pub editing: Option<(Todo, TextField)>,
     pub calendar: CalendarState,
@@ -716,7 +713,7 @@ impl App {
             self.set_preview_mode(dayleaf_editor::PreviewMode::Preview);
         }
         self.refresh_writing_index();
-        if focus_editor || !matches!(self.focus, Focus::Entry) {
+        if focus_editor {
             self.focus = Focus::Editor;
         }
         self.relayout();

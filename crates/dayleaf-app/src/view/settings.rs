@@ -208,7 +208,7 @@ fn draw_nav_row(
     let hovered = widgets::hovered_rect(app, row, layout.nav, None);
     if current {
         // Selected the same way as in the sidebar of the main window.
-        frame.rect_clipped(row, accent.soft, RADIUS_ROW, layout.nav);
+        frame.rect_clipped(row, p.ink_tile(), RADIUS_ROW, layout.nav);
     } else if hovered {
         let hover_bg = if p.dark {
             Color::hex(0xFFFFFF).alpha(0.055)

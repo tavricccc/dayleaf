@@ -12,16 +12,17 @@ use crate::app::workspace::writing::{local_today, to_simple_date};
 use crate::app::{App, Focus};
 use crate::field::TextField;
 use crate::icons::{self, UiIcon};
-use crate::theme::{R_CHIP, R_FLOATING};
+use crate::theme::R_CHIP;
 use crate::view::fields::{AREA_LINE, AreaWrap, draw_area_field, wrap_area_field_font};
 use crate::view::writing::day_picker::{day_picker_bounds, draw_day_picker};
-use crate::view::writing::tiles::{
-    draw_checkmark, draw_chip, draw_segment_button, flow_chips, measure_chip,
-    measure_segment_button,
-};
+use crate::view::writing::tiles::{draw_checkmark, draw_chip, flow_chips, measure_chip};
 use crate::view::{draw_card, draw_card_ghost, draw_moving_card};
 
 const PANEL_W: f32 = 560.0;
+const PANEL_RADIUS: f32 = 28.0;
+const PLUS_SIZE: f32 = 58.0;
+const PLUS_MARGIN: f32 = 28.0;
+const SEND_SIZE: f32 = 40.0;
 
 /// What a new note can start from, with the label of each: Typst instead of Markdown, or a template.
 fn note_starts(app: &App) -> Vec<(String, NoteStart)> {
@@ -41,7 +42,7 @@ fn note_starts(app: &App) -> Vec<(String, NoteStart)> {
 const MAX_ROWS: usize = 12;
 /// Height of a row of chips, with the space below it.
 const CHIP_ROW: f32 = 38.0;
-const BAR_H: f32 = 38.0;
+const BAR_H: f32 = 44.0;
 
 /// What the row of options under the field offers.
 #[derive(Clone)]
@@ -121,9 +122,62 @@ fn option_chips(app: &App) -> Vec<OptionChip> {
     }
 }
 
-/// Draw the floating Quick Capture overlay (scrim + card in the upper part of the page), or what
-/// is left of it while it fades out.
+/// Draw the floating plus button on Today, Calendar, Tasks and Notes.
+pub(crate) fn draw_plus_button(app: &mut App, frame: &mut Frame<'_>) {
+    if !app.plus_button_shown() || app.writing.capture.open {
+        app.writing.capture.plus_btn = Rect::default();
+        return;
+    }
+    let page = {
+        let side = app.layout.sidebar.w;
+        Rect::new(
+            app.layout.window.x + side,
+            app.layout.window.y,
+            (app.layout.window.w - side).max(0.0),
+            app.layout.window.h,
+        )
+    };
+    let btn = if app.layout.tabs.h > 0.0 {
+        Rect::new(
+            (page.right() - 16.0 - PLUS_SIZE).round(),
+            (app.layout.tabs.bottom() - 20.0 - PLUS_SIZE)
+                .max(app.layout.tabs.y)
+                .round(),
+            PLUS_SIZE,
+            PLUS_SIZE,
+        )
+    } else {
+        Rect::new(
+            (page.right() - PLUS_MARGIN - PLUS_SIZE).round(),
+            (page.bottom() - PLUS_MARGIN - PLUS_SIZE).round(),
+            PLUS_SIZE,
+            PLUS_SIZE,
+        )
+    };
+    app.writing.capture.plus_btn = btn;
+
+    let p = app.palette;
+    let radius = PLUS_SIZE * 0.5;
+    draw_card(frame, &p, btn, radius.into(), p.popup_bg.alpha(1.0));
+    let (mx, my) = app.mouse();
+    if btn.contains(mx, my) {
+        frame.rounded(btn, p.ink_wash(), radius);
+    }
+    icons::ui(
+        frame,
+        UiIcon::Plus,
+        (btn.x + PLUS_SIZE * 0.5, btn.y + PLUS_SIZE * 0.5),
+        22.0,
+        p.text,
+        btn,
+    );
+    let _ = t!("writing-add-button");
+}
+
+/// Draw the floating Quick Capture overlay (scrim + card at the bottom middle of the page), or
+/// what is left of it while it fades out.
 pub(crate) fn draw_capture_overlay(app: &mut App, frame: &mut Frame<'_>) {
+    draw_plus_button(app, frame);
     let open = app.writing.capture.open;
     app.track_card(Card::Capture, open);
     let fade = match app.motion.capture_card.motion {
@@ -132,22 +186,25 @@ pub(crate) fn draw_capture_overlay(app: &mut App, frame: &mut Frame<'_>) {
         None => return,
     };
     let window = app.layout.window;
-    let scrim = app.palette.paper_tokens().scrim;
-    frame.rect(window, scrim.alpha(scrim.a * fade));
+    let scrim_alpha = if app.palette.dark { 0.55 } else { 0.14 };
+    frame.rect(
+        window,
+        dayleaf_render::Color::hex(0x000000).alpha(scrim_alpha * fade),
+    );
     if !open {
         draw_card_ghost(app, frame, Card::Capture);
         return;
     }
 
-    let mut content = if app.layout.editor.w > 0.0 {
-        app.layout.editor
-    } else {
-        window
+    let content = {
+        let side = app.layout.sidebar.w;
+        Rect::new(
+            window.x + side,
+            window.y,
+            (window.w - side).max(0.0),
+            window.h,
+        )
     };
-    // The same height on every page, with or without the header of a day.
-    let header_h = app.layout.day_header.h;
-    content.y -= header_h;
-    content.h += header_h;
     let mode = app.writing.capture.mode;
     let panel_w = PANEL_W.min((content.w - 24.0).max(280.0));
     let inner_w = panel_w - 24.0;
@@ -188,25 +245,23 @@ pub(crate) fn draw_capture_overlay(app: &mut App, frame: &mut Frame<'_>) {
     let wrap = wrap_area_field_font(
         app,
         frame,
-        panel_w - 32.0,
+        panel_w - 40.0,
         &mut input,
         focused,
-        FontKind::Body,
-        14.0,
+        FontKind::Ui,
+        18.0,
     );
-    let rest = 18.0 + strip_h + 12.0 + BAR_H + 12.0;
+    let rest = 22.0 + strip_h + 12.0 + BAR_H + 14.0;
     let room = ((content.h - 32.0 - rest) / AREA_LINE).floor().max(1.0) as usize;
-    let least = if mode == CaptureMode::Task { 2 } else { 4 };
+    let least = 2;
     let lines = wrap.lines().max(least).min(MAX_ROWS).min(room);
-    let field_h = lines as f32 * AREA_LINE;
+    let field_h = (lines as f32 * AREA_LINE).max(52.0);
 
-    // Desktop: anchored in the upper part of the page like a command palette (the phone's
-    // bottom sheet sits under the thumb, which a pointer does not need); options grow downward.
+    // Bottom middle of the page, above a 28px bottom margin.
     let panel_h = rest + field_h;
     let panel = Rect::new(
-        content.x + (content.w - panel_w) * 0.5,
-        (content.y + content.h * 0.16)
-            .min(content.bottom() - 16.0 - panel_h)
+        (content.x + (content.w - panel_w) * 0.5).round(),
+        (content.bottom() - 28.0 - panel_h)
             .max(content.y + 16.0)
             .round(),
         panel_w,
@@ -214,9 +269,9 @@ pub(crate) fn draw_capture_overlay(app: &mut App, frame: &mut Frame<'_>) {
     );
     let parts = Parts {
         panel,
-        field: Rect::new(panel.x + 16.0, panel.y + 18.0, panel.w - 32.0, field_h),
-        strip_y: panel.y + 18.0 + field_h + 10.0,
-        bar_y: panel.bottom() - 12.0 - BAR_H + 2.0,
+        field: Rect::new(panel.x + 20.0, panel.y + 20.0, panel.w - 40.0, field_h),
+        strip_y: panel.y + 20.0 + field_h + 10.0,
+        bar_y: panel.bottom() - 14.0 - BAR_H,
         chips: chips.into_iter().zip(places).collect(),
         starts,
         focused,
@@ -276,13 +331,12 @@ fn draw_panel(
     } else {
         app.mouse()
     };
-    let in_diary = app.capture_in_diary();
     let mode = app.writing.capture.mode;
     let is_changing = app.writing.capture.is_changing();
     let is_empty = input.text().trim().is_empty();
     let choosing = app.writing.capture.choosing;
 
-    draw_card(frame, &p, panel, R_FLOATING, p.popup_bg.alpha(1.0));
+    draw_card(frame, &p, panel, PANEL_RADIUS.into(), p.popup_bg.alpha(1.0));
 
     let mut hits = CaptureHits {
         panel,
@@ -296,6 +350,11 @@ fn draw_panel(
         CaptureMode::Task => "新增待辦（按 Enter 繼續下一件）…",
         CaptureMode::Note => "開始寫一篇新筆記…",
     };
+    let accents = if mode == CaptureMode::Task {
+        dayleaf_markdown::task_words::task_accent_ranges(input.text(), local_today())
+    } else {
+        Vec::new()
+    };
     let caret = draw_area_field(
         app,
         frame,
@@ -304,6 +363,7 @@ fn draw_panel(
         wrap,
         placeholder,
         parts.focused,
+        &accents,
     );
     if caret.is_some() {
         app.ime.cursor = caret;
@@ -398,42 +458,45 @@ fn draw_panel(
         );
         hits.delete_btn = del;
     } else {
-        let mut mx = panel.x + 12.0;
+        let mut mx = panel.x + 14.0;
+        let chosen_bg = if p.dark {
+            dayleaf_render::Color::hex(0xFFFFFF).alpha(0.11)
+        } else {
+            dayleaf_render::Color::hex(0x000000).alpha(0.06)
+        };
         for (i, m) in CaptureMode::ALL.iter().copied().enumerate() {
-            let title = m.title_zh_tw(in_diary);
+            let title = m.title_zh_tw();
             let selected = mode == m;
-            let w = measure_segment_button(frame, title, 0);
-            let r = Rect::new(mx, bar_y + 3.0, w, 32.0);
-            draw_segment_button(
-                frame,
-                &p,
-                accent,
-                r,
-                title,
-                0,
-                selected,
-                r.contains(mouse.0, mouse.1),
-                panel,
-            );
+            let w = frame.measure(FontKind::Ui, 14.0, title) + 24.0;
+            let r = Rect::new(mx, bar_y + 4.0, w, 34.0);
+            let hovered = r.contains(mouse.0, mouse.1);
+            if selected {
+                frame.rect_clipped(r, chosen_bg, 17.0, panel);
+            } else if hovered {
+                frame.rect_clipped(r, p.ink_wash(), 17.0, panel);
+            }
+            let text_color = if selected { p.text } else { p.text_muted };
+            let tx = r.x + (r.w - frame.measure(FontKind::Ui, 14.0, title)) * 0.5;
+            frame.text(FontKind::Ui, 14.0, tx, r.y + 22.0, title, text_color, panel);
             hits.modes[i] = (r, m);
             mx += w + 4.0;
         }
     }
 
-    // Right side buttons: Send (always), Expand (Note), Date & Tag toggles (Task).
-    let mut rx = panel.right() - 12.0 - 32.0;
-    let send = Rect::new(rx, bar_y + 3.0, 32.0, 32.0);
+    // Right side buttons: 40px round Send in ink (always), Expand (Note), Date & Tag toggles (Task).
+    let mut rx = panel.right() - 14.0 - SEND_SIZE;
+    let send = Rect::new(rx, bar_y + 2.0, SEND_SIZE, SEND_SIZE);
     frame.with_opacity(if is_empty { 0.30 } else { 1.0 }, |frame| {
-        frame.rect_clipped(send, p.text, crate::theme::R_CHIP, panel);
-        let center = (send.x + 16.0, send.y + 16.0);
+        frame.rect_clipped(send, p.text, SEND_SIZE * 0.5, panel);
+        let center = (send.x + SEND_SIZE * 0.5, send.y + SEND_SIZE * 0.5);
         if is_changing {
-            draw_checkmark(frame, center, 11.0, 1.8, p.on_ink(), panel);
+            draw_checkmark(frame, center, 12.0, 1.8, p.on_ink(), panel);
         } else {
-            icons::ui(frame, UiIcon::ArrowUp, center, 15.0, p.on_ink(), panel);
+            icons::ui(frame, UiIcon::ArrowUp, center, 18.0, p.on_ink(), panel);
         }
     });
     hits.send_btn = send;
-    rx -= 40.0;
+    rx -= 44.0;
 
     if mode == CaptureMode::Note && !is_changing {
         let exp = Rect::new(rx, bar_y + 3.0, 32.0, 32.0);

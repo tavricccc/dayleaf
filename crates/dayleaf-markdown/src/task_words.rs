@@ -48,6 +48,64 @@ pub fn read_task(text: &str, today: DateKey) -> TaskWords {
     }
 }
 
+/// Byte ranges in `text` that [`read_task`] recognizes as `#tags` or a due date.
+pub fn task_accent_ranges(text: &str, today: DateKey) -> Vec<std::ops::Range<usize>> {
+    let mut ranges = Vec::new();
+    let mut words: Vec<(usize, &str)> = Vec::new();
+    let mut offset = 0;
+    for chunk in text.split_inclusive(char::is_whitespace) {
+        let word = chunk.trim_end_matches(char::is_whitespace);
+        if !word.is_empty() {
+            if word.strip_prefix('#').is_some_and(is_valid_tag) {
+                ranges.push(offset..offset + word.len());
+            } else {
+                words.push((offset, word));
+            }
+        }
+        offset += chunk.len();
+    }
+    if offset < text.len() {
+        let word = &text[offset..];
+        if !word.is_empty() {
+            if word.strip_prefix('#').is_some_and(is_valid_tag) {
+                ranges.push(offset..offset + word.len());
+            } else {
+                words.push((offset, word));
+            }
+        }
+    }
+
+    let joined_words: Vec<&str> = words.iter().map(|(_, w)| *w).collect();
+    let body = joined_words.join(" ");
+    let date_range = FORMS.iter().find_map(|form| {
+        if let Some((Some(_), len)) = form(&body, today) {
+            let rest = &body[len..];
+            if !rest.starts_with(|c: char| c.is_ascii_digit() || c == '/')
+                && !rest.trim().is_empty()
+            {
+                let (start, first) = words[0];
+                if len <= first.len() {
+                    return Some(start..start + len);
+                }
+            }
+        }
+        if words.len() >= 2 {
+            let (last_start, last) = words[words.len() - 1];
+            if let Some((Some(_), len)) = form(last, today)
+                && len == last.len()
+            {
+                return Some(last_start..last_start + len);
+            }
+        }
+        None
+    });
+    if let Some(r) = date_range {
+        ranges.push(r);
+    }
+    ranges.sort_by_key(|r| (r.start, r.end));
+    ranges
+}
+
 /// `今天`, `明天`, `星期三` within a week, else the date with its year when it is another one.
 pub fn day_name(day: DateKey, today: DateKey) -> String {
     match today.days_until(day) {
@@ -265,5 +323,26 @@ mod tests {
         ] {
             assert_eq!(day_name(date(day), today()), name);
         }
+    }
+
+    #[test]
+    fn task_accent_ranges_match_dates_and_tags() {
+        let text = "交作業 明天 #學校";
+        let ranges = task_accent_ranges(text, today());
+        let parts: Vec<&str> = ranges.into_iter().map(|r| &text[r]).collect();
+        assert_eq!(parts, vec!["明天", "#學校"]);
+
+        let text = "週三 開會 #工作";
+        let ranges = task_accent_ranges(text, today());
+        let parts: Vec<&str> = ranges.into_iter().map(|r| &text[r]).collect();
+        assert_eq!(parts, vec!["週三", "#工作"]);
+
+        let text = "繳費 1/5";
+        let ranges = task_accent_ranges(text, today());
+        let parts: Vec<&str> = ranges.into_iter().map(|r| &text[r]).collect();
+        assert_eq!(parts, vec!["1/5"]);
+
+        assert!(task_accent_ranges("準備明天的報告", today()).is_empty());
+        assert!(task_accent_ranges("明天", today()).is_empty());
     }
 }

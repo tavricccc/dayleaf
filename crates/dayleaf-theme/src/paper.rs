@@ -122,7 +122,7 @@ impl PaperTokens {
             ],
             ink_wash: ink_alpha(ink, dark, 0.06, 0.05),
             ink_tile: ink_alpha(ink, dark, 0.10, 0.09),
-            scrim: hex(0x171E19).alpha(if dark { 0.50 } else { 0.28 }),
+            scrim: hex(0x000000).alpha(if dark { 0.50 } else { 0.28 }),
         }
     }
 
@@ -136,34 +136,34 @@ impl PaperTokens {
     }
 }
 
-/// Light tokens shared by iOS `day` and the desktop palette.
+/// Light tokens matching the minimal design spec (`docs/design/README.md`).
 pub static PAPER_DAY_TOKENS: PaperTokens = PaperTokens::build(
     "day",
     "淺色",
     false,
-    0xE9EEE8,
-    0xFCFDFB,
     0xFFFFFF,
-    0x222823,
-    0x667067,
-    0xA0A9A1,
-    0xB4512A,
+    0xFFFFFF,
+    0xFFFFFF,
+    0x1B1D1B,
+    0x6F7470,
+    0xC3C7C4,
+    0xB8562C,
     0xF3E58A,
     [0x007AFF, 0x00A838, 0xAF52DE, 0xFF7A00, 0xC2372E],
 );
 
-/// Dark tokens shared by iOS `night` and the desktop palette.
+/// Dark tokens matching the minimal design spec for wide windows (`docs/design/README.md`).
 pub static PAPER_NIGHT_TOKENS: PaperTokens = PaperTokens::build(
     "night",
     "深色",
     true,
-    0x171B18,
-    0x1F2521,
-    0x29302B,
-    0xE8ECE7,
-    0x9CA69E,
-    0x667067,
-    0xF0966A,
+    0x0D0E0D,
+    0x0D0E0D,
+    0x161817,
+    0xF3F4F2,
+    0x8F9590,
+    0x4A4F4B,
+    0xF0A070,
     0x6D6320,
     [0x0A84FF, 0x30D158, 0xBF5AF2, 0xFF9F0A, 0xFF7F74],
 );
@@ -178,9 +178,9 @@ pub static DAYLEAF_SHEET_DAY: Palette = {
         text: PAPER_DAY_TOKENS.text,
         text_muted: PAPER_DAY_TOKENS.text_muted,
         text_dim: PAPER_DAY_TOKENS.text_dim,
-        accent: hex(0x345940),
-        accent_fill: hex(0x417452),
-        selection: hex(0xE1EBE3),
+        accent: hex(0x3F7A56),
+        accent_fill: hex(0x3F7A56),
+        selection: hex(0xE1EAE4),
         gutter: [PAPER_DAY_TOKENS.text_dim, PAPER_DAY_TOKENS.text_muted],
         error: PAPER_DAY_TOKENS.error,
         warning: PAPER_DAY_TOKENS.late,
@@ -237,9 +237,9 @@ pub static DAYLEAF_SHEET_NIGHT: Palette = {
         text: PAPER_NIGHT_TOKENS.text,
         text_muted: PAPER_NIGHT_TOKENS.text_muted,
         text_dim: PAPER_NIGHT_TOKENS.text_dim,
-        accent: hex(0xB4CDBB),
-        accent_fill: hex(0x72A180),
-        selection: hex(0x2C3D31),
+        accent: hex(0x9ED3B2),
+        accent_fill: hex(0x9ED3B2),
+        selection: hex(0x1A271E),
         gutter: [PAPER_NIGHT_TOKENS.text_dim, PAPER_NIGHT_TOKENS.text_muted],
         error: PAPER_NIGHT_TOKENS.error,
         warning: PAPER_NIGHT_TOKENS.late,

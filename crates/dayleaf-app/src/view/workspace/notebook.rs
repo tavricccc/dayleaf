@@ -48,12 +48,6 @@ fn row_font(app: &App) -> f32 {
     app.fonts.ui + 1.0
 }
 
-const BOLD: dayleaf_render::Faux = dayleaf_render::Faux {
-    bold: true,
-    italic: false,
-    weight: None,
-};
-
 /// Draw the search field at the top of the side column; it opens the search panel.
 pub(super) fn draw_search_field(app: &App, frame: &mut Frame<'_>) {
     let p = &app.palette;
@@ -65,7 +59,7 @@ pub(super) fn draw_search_field(app: &App, frame: &mut Frame<'_>) {
     let hovered = app.shell_hovered(field, clip);
     let side_bg = crate::view::workspace_sidebar_bg(app);
     let fill = over(side_bg, p.sidebar_search_bg(hovered));
-    frame.rect_clipped(field, fill, RADIUS_ROW, clip);
+    frame.rect_clipped(field, fill, field.h * 0.5, clip);
     let color = p.text_muted;
     let at = (field.x + 17.0, center(field).1);
     icons::ui(frame, icons::UiIcon::Search, at, 15.0, color, field);
@@ -115,42 +109,30 @@ fn draw_section_heading(
     }
 }
 
-/// The ground of a row: paper under the one that is open, a wash under the pointer.
+/// The ground of a row: a soft tint under the one that is open, a wash under the pointer.
 fn draw_row_ground(app: &App, frame: &mut Frame<'_>, row: Rect, active: bool) {
     let p = &app.palette;
     let clip = app.layout.sidebar;
     if active {
-        let covered = Some(frame.covered(row, RADIUS_ROW));
-        let shade = Color::hex(0x000000).alpha(if p.dark { 0.25 } else { 0.07 });
-        frame.shadow(row, RADIUS_ROW, 2.0, 1.0, shade, covered);
-        frame.rect_clipped(row, p.editor_bg, RADIUS_ROW, clip);
+        let tint = if p.dark {
+            Color::hex(0xFFFFFF).alpha(0.11)
+        } else {
+            Color::hex(0x000000).alpha(0.06)
+        };
+        frame.rect_clipped(row, tint, RADIUS_ROW, clip);
     } else if app.shell_hovered(row, clip) {
         frame.rect_clipped(row, p.ink_wash(), RADIUS_ROW, clip);
     }
 }
 
-/// Draw the words of a row, bold when it is the open one.
-fn draw_row_text(app: &App, frame: &mut Frame<'_>, row: Rect, x: f32, text: &str, active: bool) {
+/// Draw the words of a row in regular weight.
+fn draw_row_text(app: &App, frame: &mut Frame<'_>, row: Rect, x: f32, text: &str, _active: bool) {
     let size = row_font(app);
     let base = super::super::text::ui_baseline(app, row, size);
-    let faux = if active {
-        BOLD
-    } else {
-        dayleaf_render::Faux::default()
-    };
     let label = crate::layout::fit_text(text, (row.right() - 10.0 - x).max(0.0), false, |s| {
-        frame.measure_faux(FontKind::Ui, faux, size, s)
+        frame.measure(FontKind::Ui, size, s)
     });
-    frame.text_faux(
-        FontKind::Ui,
-        faux,
-        size,
-        x,
-        base,
-        &label,
-        app.palette.text,
-        row,
-    );
+    frame.text(FontKind::Ui, size, x, base, &label, app.palette.text, row);
 }
 
 /// Draw the four places and the pinned notes.

@@ -121,12 +121,8 @@ impl App {
         if let spot @ WritingSpot::Button(_) = among(Box::new(rects(&writing.tabs))) {
             return Some(spot);
         }
-        if self.entry_shown() && writing.entry.hits.bar.contains(x, y) {
-            return Some(if writing.entry.hits.kind.contains(x, y) {
-                WritingSpot::Button(writing.entry.hits.kind)
-            } else {
-                WritingSpot::Field
-            });
+        if self.plus_button_shown() && writing.capture.plus_btn.contains(x, y) {
+            return Some(WritingSpot::Button(writing.capture.plus_btn));
         }
         if writing.editing.is_some() && self.shown_todo_hits().editor.contains(x, y) {
             return Some(WritingSpot::Field);
@@ -195,7 +191,8 @@ impl App {
                 self.go_writing_area(area);
                 return true;
             }
-            if self.entry_shown() && self.press_entry(x, y) {
+            if self.plus_button_shown() && self.writing.capture.plus_btn.contains(x, y) {
+                self.open_capture(None);
                 return true;
             }
         }
@@ -587,18 +584,28 @@ impl App {
                     self.close_capture();
                 }
             }
+            Key::Named(NamedKey::Tab) => {
+                if !self.writing.capture.is_changing() {
+                    self.set_capture_mode(self.writing.capture.mode.next());
+                }
+            }
             Key::Named(NamedKey::Enter) => {
+                if !self.ime.preedit.is_empty() || !self.ime.field_preedit.is_empty() {
+                    return;
+                }
                 if self.pointer.modifiers.shift_key()
-                    && self.writing.capture.mode != CaptureMode::Task
+                    && self.writing.capture.mode == CaptureMode::Note
                 {
                     self.edit_field(|field| {
                         field.insert("\n");
                         true
                     });
                 } else {
-                    // In Task mode (creating new tasks), Enter sends and stays open for chaining!
-                    let goes_on = self.writing.capture.mode == CaptureMode::Task
-                        && !self.writing.capture.is_changing();
+                    // For Task and Thoughts (creating new items), Return sends and stays open.
+                    let goes_on = matches!(
+                        self.writing.capture.mode,
+                        CaptureMode::Task | CaptureMode::Thoughts
+                    ) && !self.writing.capture.is_changing();
                     self.send_capture(goes_on);
                 }
             }
@@ -627,6 +634,17 @@ impl App {
 
     /// Keyboard handler while Calendar or Tasks is on screen and nothing in it is being written.
     pub(in crate::app) fn on_key_area_page(&mut self, event: &KeyPress) {
+        let no_mod = !self.pointer.modifiers.control_key()
+            && !self.pointer.modifiers.alt_key()
+            && !self.pointer.modifiers.super_key();
+        if no_mod
+            && matches!(&event.logical_key, Key::Character(c) if c.eq_ignore_ascii_case("n"))
+            && self.plus_button_shown()
+            && !self.writing.capture.open
+        {
+            self.open_capture(None);
+            return;
+        }
         if self.calendar_shown() {
             match &event.logical_key {
                 Key::Named(NamedKey::ArrowLeft | NamedKey::PageUp) => self.turn_month(-1),

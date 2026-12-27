@@ -119,21 +119,17 @@ impl TodoRows {
         h
     }
 
-    /// The tags and the day at the end of a row.
+    /// The day at the end of a row, or the tag if there is no date (without `#`).
     fn meta(&self, app: &App, todo: &Todo) -> Vec<(String, Color)> {
         let p = &app.palette;
         let quiet = if todo.done { p.text_dim } else { p.text_muted };
         let mut meta = Vec::new();
-        for tag in todo.tags.iter().take(2) {
-            meta.push((format!("#{tag}"), quiet));
-        }
-        if todo.tags.len() > 2 {
-            meta.push((format!("+{}", todo.tags.len() - 2), quiet));
-        }
         if let Some(day) = todo.day.filter(|&day| self.on != Some(day)) {
             let late = !todo.done && day < self.today;
             let color = if late { p.late_color() } else { quiet };
             meta.push((day_name(day, self.today), color));
+        } else if let Some(tag) = todo.tags.first() {
+            meta.push((tag.clone(), quiet));
         }
         meta
     }
