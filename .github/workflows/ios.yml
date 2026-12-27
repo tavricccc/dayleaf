@@ -69,6 +69,13 @@ jobs:
             -destination "id=$DEVICE" -derivedDataPath build \
             | tee build.log | grep -E "error:|warning: .*Dayleaf|\*\* |BUILD" || true
           if grep -q "error:" build.log; then exit 1; fi
+          (cd build/Build/Products/Debug-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/ios/simulator-app.zip" Dayleaf.app)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-app
+          path: ios/simulator-app.zip
+          retention-days: 3
       - name: Start the sync worker
         working-directory: cloud/dayleaf-sync-worker
         run: |
