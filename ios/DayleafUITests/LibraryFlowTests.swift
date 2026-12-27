@@ -84,15 +84,14 @@ final class LibraryFlowTests: FlowTestCase {
     /// The days have places of their own; the folder shows up once another note is in it.
     func testDiaryFolder() {
         launch()
-        let folders = app.descendants(matching: .any).matching(identifier: "folders").firstMatch
-        XCTAssertTrue(folders.buttons["小說"].waitForExistence(timeout: 20))
-        XCTAssertFalse(folders.buttons["日記"].exists)
+        XCTAssertTrue(app.buttons["小說"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["日記"].exists)
         app.buttons["會議記錄"].firstMatch.press(forDuration: 1)
         app.buttons["移到⋯"].tap()
         settle()
         app.collectionViews.buttons["日記"].firstMatch.tap()
-        XCTAssertTrue(folders.buttons["日記"].waitForExistence(timeout: 5))
-        folders.buttons["日記"].tap()
+        XCTAssertTrue(app.buttons["日記"].waitForExistence(timeout: 5))
+        app.buttons["日記"].tap()
         XCTAssertTrue(app.buttons["會議記錄"].firstMatch.waitForExistence(timeout: 5))
         settle()
         capture("170-diary-folder")

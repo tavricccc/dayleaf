@@ -169,16 +169,16 @@ final class DayTests: FlowTestCase {
 
     func testThoughts() {
         launch(place: "今天")
-        app.buttons["entryKind"].tap()
+        app.buttons["新增"].tap()
         write("a good idea")
         capture("110-thought")
         app.buttons["加入"].tap()
         XCTAssertTrue(thought("a good idea").waitForExistence(timeout: 5))
         XCTAssertFalse(diary.contains("a good idea"))
+        app.buttons["新增"].tap()
         write("another one")
         app.buttons["加入"].tap()
         XCTAssertTrue(thought("another one").waitForExistence(timeout: 5))
-        app.typeText("\n")
         settle()
         capture("114-thoughts")
 
