@@ -22,9 +22,25 @@ pub(crate) struct HistorySnapshot {
     pub(crate) preview: String,
 }
 
+/// The canonical form of `path`, also after the file or its folders have moved away: what no longer
+/// exists is put back behind the closest folder that does.
+fn canonical_even_if_gone(path: &Path) -> PathBuf {
+    path.ancestors()
+        .find_map(|known| {
+            let canonical = dayleaf_config::files::canonicalize(known).ok()?;
+            let gone = path.strip_prefix(known).ok()?;
+            // Joining an empty path would add a separator at the end.
+            Some(if gone.as_os_str().is_empty() {
+                canonical
+            } else {
+                canonical.join(gone)
+            })
+        })
+        .unwrap_or_else(|| path.to_path_buf())
+}
+
 fn path_bucket(path: &Path) -> String {
-    let canonical =
-        dayleaf_config::files::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let canonical = canonical_even_if_gone(path);
     let text = canonical.to_string_lossy();
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for &byte in text.as_bytes() {
@@ -438,6 +454,31 @@ mod tests {
         let moved = list_snapshots(&root, &new_file);
         assert_eq!(moved.len(), 1);
         assert_eq!(read_snapshot(&moved[0]).as_deref(), Some("v1 content"));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_moved_path_keeps_the_canonical_form_it_had() {
+        let root = temp_root("canonical");
+        let folder = root.join("folder");
+        let file = folder.join("note.md");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(&file, "draft").unwrap();
+        // The same place in another spelling, as a short name or a link would be.
+        let other = root
+            .join("folder")
+            .join("..")
+            .join("folder")
+            .join("note.md");
+
+        let before = path_bucket(&file);
+        assert_eq!(path_bucket(&other), before);
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(path_bucket(&file), before);
+        assert_eq!(path_bucket(&other), before);
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(path_bucket(&file), before);
 
         let _ = std::fs::remove_dir_all(&root);
     }
