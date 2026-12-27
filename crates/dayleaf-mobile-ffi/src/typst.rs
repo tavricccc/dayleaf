@@ -717,7 +717,8 @@ pub(crate) mod tests {
         let (root, mut document) = open("file", &[("parts/a.typ", part)]);
         let made = document.typeset("#include \"parts/a.typ\"", 0);
         assert!(made.typeset && made.files, "{made:?}");
-        let goals = (0..842).filter_map(|y| document.click(0, 75.0, f64::from(y)));
+        // Just inside the margin: the width of a character depends on the fonts of the system.
+        let goals = (0..842).filter_map(|y| document.click(0, 72.0, f64::from(y)));
         let goals: Vec<_> = goals.collect();
         let file = |at| Goal::File {
             path: "parts/a.typ".to_owned(),

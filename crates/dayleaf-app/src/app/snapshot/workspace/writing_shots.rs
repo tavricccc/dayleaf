@@ -21,7 +21,8 @@ pub(super) fn build_demo_notebook(name: &str) -> PathBuf {
         dayleaf_config::sync::starter::install(&root, &base.join("sync-state"), local_today())
             .unwrap()
     );
-    root
+    // The temporary folder may have a short name, as on GitHub; the app shows the full one.
+    dayleaf_config::files::canonicalize(root).unwrap()
 }
 
 /// Another accent for the screenshots, to see that nothing keeps a color of its own.
