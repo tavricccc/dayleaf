@@ -45,7 +45,7 @@ struct HeadNumber: View {
                 .tracking(-3.4)
                 .foregroundStyle(theme.text.color)
                 .contentTransition(.numericText(value: Double(order ?? number)))
-                .animation(reduceMotion ? nil : .snappy(duration: 0.45), value: order ?? number)
+                .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: order ?? number)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name).foregroundStyle(theme.text.color)
                 if !detail.isEmpty {

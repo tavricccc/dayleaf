@@ -19,6 +19,8 @@ struct RootView: View {
 
     private var isWide: Bool { width == .regular && height == .regular }
 
+    @Namespace private var captureGlass
+
     private var showsTabs: Bool {
         guard !isWide, library.document == nil, !library.isSearching, !library.isChoosing, !capture.isOpen
         else { return false }
@@ -40,7 +42,6 @@ struct RootView: View {
                     TabScreens(tab: tab).toolbar(.hidden, for: .tabBar).tag(tab)
                 }
             }
-            .overlay(alignment: .bottom) { tabs }
             .overlay(alignment: .leading) {
                 if desk.hasSidebar {
                     Rectangle().fill(theme.line).frame(width: 1).ignoresSafeArea()
@@ -49,7 +50,7 @@ struct RootView: View {
         }
         .background { theme.editorBg.color.ignoresSafeArea() }
         .background { JumpKeys(isOn: isWide) }
-        .overlay { CapturePanel() }
+        .overlay { floatingControls }
         .overlay(alignment: .bottom) { NoticeView().padding(.leading, desk.sidebarWidth) }
         .onChange(of: isWide, initial: true) { (desk.isWide, library.stacksNotes) = (isWide, isWide) }
         .onChange(of: library.document?.isTypst == true, initial: true) { desk.hasTypst = $1 }
@@ -85,12 +86,30 @@ struct RootView: View {
         }
     }
 
+    @ViewBuilder
+    private var floatingControls: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 12) { controls }
+        } else {
+            controls
+        }
+    }
+
+    private var controls: some View {
+        ZStack(alignment: .bottom) {
+            tabs
+            CapturePanel(glass: captureGlass)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .animation(reduceMotion ? nil : .quick, value: capture.isOpen)
+    }
+
     private var tabs: some View {
         ZStack(alignment: .bottomTrailing) {
             if showsTabs {
-                TabBar().transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                TabBar(glass: captureGlass).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             } else if isWide, library.document == nil, !capture.isOpen {
-                FloatingPlusButton()
+                FloatingPlusButton(glass: captureGlass)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
             }
         }

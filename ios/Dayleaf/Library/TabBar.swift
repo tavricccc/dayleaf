@@ -57,16 +57,14 @@ struct TabBar: View {
     @Environment(Capture.self) private var capture
     @Environment(\.theme) private var theme
     @Namespace private var mark
-    @Namespace private var glass
-    /// Space below for the home indicator.
-    @State private var inset: CGFloat = 0
+    let glass: Namespace.ID
 
     var body: some View {
         barContent
             .padding(.horizontal, 18)
             .frame(maxWidth: 520)
             .padding(.top, 28)
-            .padding(.bottom, inset > 20 ? -8 : 10)
+            .padding(.bottom, 10)
             .frame(maxWidth: .infinity)
             .background {
                 LinearGradient(
@@ -75,26 +73,14 @@ struct TabBar: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { inset = $0 }
             .sensoryFeedback(.selection, trigger: library.tab)
     }
 
-    @ViewBuilder
     private var barContent: some View {
-        if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: 12) {
-                HStack(spacing: 12) {
-                    capsule
-                    Spacer(minLength: 0)
-                    plusButton
-                }
-            }
-        } else {
-            HStack(spacing: 12) {
-                capsule
-                Spacer(minLength: 0)
-                plusButton
-            }
+        HStack(spacing: 12) {
+            capsule
+            Spacer(minLength: 0)
+            plusButton
         }
     }
 
@@ -118,6 +104,7 @@ struct TabBar: View {
                 .contentShape(.circle)
         }
         .glassCapsule(theme)
+        .captureGlass(in: glass)
         .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel("新增")
         .accessibilityIdentifier("add")
@@ -145,6 +132,7 @@ struct TabBar: View {
 
 /// The floating round glass plus button shown at the bottom right on wide screens (iPad).
 struct FloatingPlusButton: View {
+    let glass: Namespace.ID
     @Environment(Capture.self) private var capture
     @Environment(\.theme) private var theme
 
@@ -157,6 +145,7 @@ struct FloatingPlusButton: View {
                 .contentShape(.circle)
         }
         .glassCapsule(theme)
+        .captureGlass(in: glass)
         .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel("新增")
         .accessibilityIdentifier("add")
