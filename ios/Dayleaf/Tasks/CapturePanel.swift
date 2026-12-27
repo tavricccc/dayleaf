@@ -2,7 +2,6 @@ import SwiftUI
 
 /// The panel above the keyboard for a new note, a task that is changed, and what is jotted down from anywhere.
 struct CapturePanel: View {
-    let glass: Namespace.ID
     @Environment(Capture.self) private var capture
     @Environment(Bars.self) private var bars
     @Environment(\.theme) private var theme
@@ -11,8 +10,6 @@ struct CapturePanel: View {
 
     private var panelTransition: AnyTransition {
         if reduceMotion { return .opacity }
-        // Liquid Glass already interpolates the frame from the plus button.
-        if #available(iOS 26.0, *) { return .opacity }
         return .scale(scale: 0.4, anchor: .bottomTrailing).combined(with: .opacity)
     }
 
@@ -26,7 +23,7 @@ struct CapturePanel: View {
                 .accessibilityLabel("關閉")
                 .ignoresSafeArea()
                 .transition(.opacity)
-                Panel(glass: glass)
+                Panel()
                     .padding(.leading, desk.sidebarWidth)
                     .measured(as: .capture, in: bars)
                     .transition(panelTransition)
@@ -37,7 +34,6 @@ struct CapturePanel: View {
 }
 
 private struct Panel: View {
-    let glass: Namespace.ID
     @Environment(Capture.self) private var capture
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
@@ -101,7 +97,6 @@ private struct Panel: View {
         .padding(14)
         .padding(.top, 4)
         .glassPanel(theme, radius: 28)
-        .captureGlass(in: glass)
         .frame(maxWidth: 560)
         .padding(.horizontal, 10)
         .padding(.bottom, 10)

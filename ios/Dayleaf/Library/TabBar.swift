@@ -51,20 +51,19 @@ struct InsertLabel: View {
 /// and the round glass plus button at the bottom right.
 struct TabBar: View {
     /// What the screens above keep free for it at their end.
-    static let height: CGFloat = 76
+    static let height: CGFloat = 66
 
     @Environment(Library.self) private var library
     @Environment(Capture.self) private var capture
     @Environment(\.theme) private var theme
     @Namespace private var mark
-    let glass: Namespace.ID
 
     var body: some View {
         barContent
             .padding(.horizontal, 18)
             .frame(maxWidth: 520)
             .padding(.top, 28)
-            .padding(.bottom, 10)
+            .padding(.bottom, max(-10, 10 - (UIWindow.current?.safeAreaInsets.bottom ?? 0)))
             .frame(maxWidth: .infinity)
             .background {
                 LinearGradient(
@@ -104,7 +103,6 @@ struct TabBar: View {
                 .contentShape(.circle)
         }
         .glassCapsule(theme)
-        .captureGlass(in: glass)
         .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel("新增")
         .accessibilityIdentifier("add")
@@ -132,7 +130,6 @@ struct TabBar: View {
 
 /// The floating round glass plus button shown at the bottom right on wide screens (iPad).
 struct FloatingPlusButton: View {
-    let glass: Namespace.ID
     @Environment(Capture.self) private var capture
     @Environment(\.theme) private var theme
 
@@ -145,7 +142,6 @@ struct FloatingPlusButton: View {
                 .contentShape(.circle)
         }
         .glassCapsule(theme)
-        .captureGlass(in: glass)
         .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel("新增")
         .accessibilityIdentifier("add")

@@ -13,15 +13,6 @@ extension View {
         modifier(GlassSurfaceModifier(theme: theme, cornerRadius: leaf.radius))
     }
 
-    @ViewBuilder
-    func captureGlass(in namespace: Namespace.ID) -> some View {
-        if #available(iOS 26.0, *) {
-            glassEffectID("capture", in: namespace)
-        } else {
-            self
-        }
-    }
-
     /// A large panel of glass. It holds still under the finger.
     func glassPanel(_ theme: Theme, radius: CGFloat) -> some View {
         modifier(GlassSurfaceModifier(theme: theme, cornerRadius: radius, interactive: false))

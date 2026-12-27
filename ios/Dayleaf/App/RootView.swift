@@ -19,8 +19,6 @@ struct RootView: View {
 
     private var isWide: Bool { width == .regular && height == .regular }
 
-    @Namespace private var captureGlass
-
     private var showsTabs: Bool {
         guard !isWide, library.document == nil, !library.isSearching, !library.isChoosing, !capture.isOpen
         else { return false }
@@ -88,17 +86,9 @@ struct RootView: View {
 
     @ViewBuilder
     private var floatingControls: some View {
-        if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: 12) { controls }
-        } else {
-            controls
-        }
-    }
-
-    private var controls: some View {
         ZStack(alignment: .bottom) {
             tabs
-            CapturePanel(glass: captureGlass)
+            CapturePanel()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .animation(reduceMotion ? nil : .quick, value: capture.isOpen)
@@ -107,9 +97,9 @@ struct RootView: View {
     private var tabs: some View {
         ZStack(alignment: .bottomTrailing) {
             if showsTabs {
-                TabBar(glass: captureGlass).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                TabBar().transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             } else if isWide, library.document == nil, !capture.isOpen {
-                FloatingPlusButton(glass: captureGlass)
+                FloatingPlusButton()
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
             }
         }

@@ -15,7 +15,15 @@ struct CaptureField: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if window != nil { becomeFirstResponder() }
+            guard window != nil else { return }
+            requestFocus()
+        }
+
+        func requestFocus() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window?.isKeyWindow == true, !self.isFirstResponder else { return }
+                self.becomeFirstResponder()
+            }
         }
 
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
@@ -76,7 +84,7 @@ struct CaptureField: UIViewRepresentable {
         view.tintColor = theme.accent.fill
         if view.markedTextRange == nil, view.text != text { view.text = text }
         if isWriting, !view.isFirstResponder, view.window != nil {
-            DispatchQueue.main.async { [weak view] in view?.becomeFirstResponder() }
+            view.requestFocus()
         }
     }
 
