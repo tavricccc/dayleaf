@@ -43,7 +43,7 @@
 - **解析**：打字時只重讀受影響的段落。`Markdown::far_ranges` 記下和其他段落互相影響的範圍，碰到才整篇重讀。iPhone 走 `crates/dayleaf-mobile-ffi/src/last.rs`，用同一套。
 - **匯出**：HTML 和 iPhone 的 PDF、圖片共用 `crates/dayleaf-preview/src/export/html.rs`，看起來和 App 裡一樣。電腦版的 PDF、圖片是另一套（`export/raster.rs`）。
 - **間距**：iPhone 在 `Rhythm` 和 `PageMetrics`，Windows 在 `crates/dayleaf-theme/src/style.rs` 的 SHEET。
-- **字型**：三端介面和筆記都用 SweiInter，大數字用 Light。Windows 打包時從 `ios/Dayleaf/Resources/` 複製 Regular 和 Bold，刪掉那裡的檔案會弄壞 Windows；Light 只有數字，放在 `release/windows/fonts/`。資源圓體只留給 Typst，和 `DayleafHanRounded-*.ttc`（`scripts/ios-font.py` 產生）排出來一樣。
+- **字型**：Windows 和網頁的介面與筆記用 SweiInter，大數字用 Light；iOS 用系統字型。Windows 打包時從 `ios/Dayleaf/Resources/` 複製 Regular 和 Bold，刪掉那裡的檔案會弄壞 Windows；Light 只有數字，放在 `release/windows/fonts/`。資源圓體只留給 Typst，和 `DayleafHanRounded-*.ttc`（`scripts/ios-font.py` 產生）排出來一樣。
 - **Windows 文字平滑**：依系統的 ClearType 設定，紅、綠、藍各算一次邊緣（`text/smoothing.rs`）；縮放 200% 以上、離屏圖片和匯出用灰階。設定在開視窗時讀取。
 - **Typst**：排版、去標記摘要、標記按鍵和匯出都在 `crates/dayleaf-typst`，不依賴編輯器和介面，iPhone 用同一套。Windows 每份顯示中的文件一條執行緒（`app/preview/pdf/typst.rs`），頁面沿用 PDF 檢視。堆疊固定 64 MB，因為 `third_party/stacker` 不會加大堆疊（iOS 不必編 C）。Typst 的訊息只有英文。
 - **Typst 字型**：和官方 App 相同，放在 `release/windows/fonts/`，中文用資源圓體。沒有附 New Computer Modern 內文字型。
