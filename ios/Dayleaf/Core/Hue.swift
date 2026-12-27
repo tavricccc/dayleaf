@@ -53,6 +53,8 @@ struct Accent: Equatable {
     let soft: UIColor
     /// Text and icons on `soft`, and links.
     let text: UIColor
+    /// Lines of the days that were written on.
+    let quiet: UIColor
 
     private init(_ hue: Hue, dark: Bool) {
         let paper = UIColor(hex: dark ? 0x0D0E0D : 0xFFFFFF)
@@ -61,10 +63,12 @@ struct Accent: Equatable {
             fill = hue == .leaf ? UIColor(hex: 0x9ED3B2) : hue.ui.mixed(with: .white, share: 0.64)
             soft = hue.ui.mixed(with: paper, share: 0.26)
             text = fill
+            quiet = hue.ui.mixed(with: paper, share: 0.42)
         } else {
             fill = hue.ui
             soft = hue.ui.mixed(with: paper, share: 0.15)
             text = hue.ui
+            quiet = hue.ui.mixed(with: paper, share: 0.4)
         }
     }
 
@@ -107,16 +111,6 @@ extension UIColor {
         return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 
-    /// This color with `other`, of which there is more as long as it does not stand out from `surface`.
-    fileprivate func mixed(
-        with other: UIColor, from share: CGFloat, until goal: CGFloat, against surface: UIColor
-    ) -> UIColor {
-        for step in 0...25 {
-            let color = mixed(with: other, share: max(0, share - CGFloat(step) * 0.04))
-            if color.contrast(to: surface) >= goal { return color }
-        }
-        return other
-    }
 }
 
 /// The space that colors are mixed in: lightness, and two axes for the color.

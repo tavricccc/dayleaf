@@ -44,7 +44,7 @@ struct WeekStrip: View {
 
     var body: some View {
         let days = daysInMonth
-        let written = library.writtenDays
+        let lengths = library.diaryLengths
         let openTasks = open
         let current = Day.start(of: activeDay)
 
@@ -56,12 +56,12 @@ struct WeekStrip: View {
             HStack(spacing: 0) {
                 ForEach(days, id: \.self) { date in
                     let isShown = Day.isSame(date, current)
-                    let isWritten = written.contains(date)
+                    let length = lengths[date] ?? 0
                     let hasTasks = (openTasks[date] ?? 0) > 0
-                    let barHeight: CGFloat = isShown ? 44 : Self.lineHeight(characters: isWritten ? 240 : 0)
+                    let barHeight: CGFloat = isShown ? 44 : Self.lineHeight(characters: length)
                     let barColor: Color = isShown
                         ? theme.accent.fill.color
-                        : isWritten ? theme.accent.soft.color : theme.textDim.color.opacity(0.6)
+                        : length > 0 ? theme.accent.quiet.color : theme.textDim.color.opacity(0.6)
 
                     VStack(spacing: 4) {
                         Spacer(minLength: 0)

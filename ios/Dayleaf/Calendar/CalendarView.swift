@@ -118,18 +118,17 @@ struct CalendarView: View {
 struct MonthFacts {
     /// How the diary of a day begins.
     private(set) var excerpts: [Date: String] = [:]
-    private(set) var characters: [Date: Int] = [:]
     private(set) var todos: [Date: [Todo]] = [:]
     let written: Set<Date>
+    /// How much the diary of each day holds.
+    let characters: [Date: Int]
 
     @MainActor
     init(_ library: Library) {
-        written = library.writtenDays
+        (written, characters) = (library.writtenDays, library.diaryLengths)
         for note in library.notes {
             if let day = Day.date(of: note.id) {
-                let text = note.excerpt.replacing("\n", with: " ")
-                excerpts[day] = text
-                characters[day] = max(characters[day] ?? 0, text.count)
+                excerpts[day] = note.excerpt.replacing("\n", with: " ")
             }
         }
         for todo in library.todos {
@@ -144,10 +143,7 @@ struct MonthFacts {
     /// Width of the 2 pt line below a day number in the calendar.
     func barWidth(for day: Date) -> CGFloat? {
         let count = characters[day] ?? 0
-        if count > 0 {
-            return 5 + 19 * sqrt(min(CGFloat(count), 800) / 800)
-        }
-        return written.contains(day) ? 10 : nil
+        return count > 0 ? 5 + 19 * sqrt(min(CGFloat(count), 800) / 800) : nil
     }
 }
 
@@ -245,7 +241,7 @@ private struct MonthGrid: View {
                 .foregroundStyle(isCurrent ? theme.accent.text.color : theme.text.color)
             if let bar {
                 Capsule()
-                    .fill(isCurrent ? theme.accent.fill.color : theme.accentQuiet)
+                    .fill(isCurrent ? theme.accent.fill.color : theme.accent.quiet.color)
                     .frame(width: bar, height: 2)
             } else {
                 Color.clear.frame(width: 5, height: 2)
@@ -260,7 +256,7 @@ private struct MonthGrid: View {
         }
         ForEach(facts.todos[day, default: []].prefix(2)) { todo in
             HStack(spacing: 5) {
-                Circle().fill(todo.isDone ? theme.accent.fill.color : theme.faint)
+                Circle().fill(todo.isDone ? theme.accent.fill.color : theme.textDim.color)
                     .frame(width: 5, height: 5)
                 Text(todo.text).lineLimit(1).interfaceFont(12, style: .footnote)
                     .foregroundStyle(todo.isDone ? theme.textMuted.color : theme.text.color)

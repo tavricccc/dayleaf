@@ -8,9 +8,19 @@ extension Animation {
 }
 
 extension View {
-    /// Raised above the paper: a bar, a panel or a menu that floats, and the entry line.
+    /// Raised above the paper: a bar, a panel or a menu that floats.
     func floating(_ theme: Theme, _ leaf: Leaf) -> some View {
         modifier(GlassSurfaceModifier(theme: theme, cornerRadius: leaf.radius))
+    }
+
+    /// A large panel of glass. It holds still under the finger.
+    func glassPanel(_ theme: Theme, radius: CGFloat) -> some View {
+        modifier(GlassSurfaceModifier(theme: theme, cornerRadius: radius, interactive: false))
+    }
+
+    /// Floating glass panel with an explicit corner radius.
+    func glassPanel(_ theme: Theme, radius: CGFloat = 28) -> some View {
+        modifier(GlassSurfaceModifier(theme: theme, cornerRadius: radius))
     }
 
     /// Paper surface with a soft, clearly visible shadow (note cards, folders).
@@ -109,6 +119,7 @@ struct TopFade: View {
 private struct GlassSurfaceModifier: ViewModifier {
     let theme: Theme
     let cornerRadius: CGFloat
+    var interactive = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
@@ -118,7 +129,7 @@ private struct GlassSurfaceModifier: ViewModifier {
                 .overlay { shape.strokeBorder(theme.glassEdge, lineWidth: 1) }
                 .shadow(color: .black.opacity(theme.dark ? 0.45 : 0.09), radius: 14, y: 8)
         } else if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: shape)
+            content.glassEffect(.regular.interactive(interactive), in: shape)
         } else {
             content.background(.ultraThinMaterial, in: shape)
                 .overlay { shape.strokeBorder(theme.glassEdge, lineWidth: 1) }

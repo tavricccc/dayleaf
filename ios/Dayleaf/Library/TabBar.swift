@@ -177,7 +177,7 @@ extension Library.Tab {
 
     var chosenSymbol: String {
         switch self {
-        case .today: "sun.max.fill"
+        case .today: "leaf.fill"
         case .calendar: "calendar"
         case .tasks: "checkmark.circle.fill"
         case .notes: "note.text"
@@ -186,7 +186,7 @@ extension Library.Tab {
 
     var symbol: String {
         switch self {
-        case .today: "sun.max"
+        case .today: "leaf"
         case .calendar: "calendar"
         case .tasks: "checkmark.circle"
         case .notes: "note.text"

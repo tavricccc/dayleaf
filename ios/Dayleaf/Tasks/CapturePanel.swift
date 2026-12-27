@@ -22,7 +22,7 @@ struct CapturePanel: View {
                     .padding(.leading, desk.sidebarWidth)
                     .measured(as: .capture, in: bars)
                     .transition(
-                        reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                        reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .bottomTrailing).combined(with: .opacity))
             }
         }
         .animation(.glide, value: capture.isOpen)

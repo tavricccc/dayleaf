@@ -8,6 +8,9 @@ final class Library {
         didSet {
             let days = Set(notes.compactMap { Day.place(of: $0.id)?.date })
             if days != writtenDays { writtenDays = days }
+            let lengths = Dictionary(
+                notes.compactMap { note in Day.date(of: note.id).map { ($0, note.length) } }, uniquingKeysWith: max)
+            if lengths != diaryLengths { diaryLengths = lengths }
         }
     }
     private(set) var folders: [String] = []
@@ -21,6 +24,8 @@ final class Library {
     }
     /// Days that something was written on, in either part.
     private(set) var writtenDays: Set<Date> = []
+    /// How many characters the diary of each day holds.
+    private(set) var diaryLengths: [Date: Int] = [:]
     /// Tags of all tasks, the most used first.
     private(set) var tags: [String] = []
     /// What was jotted down, by the note it is in.

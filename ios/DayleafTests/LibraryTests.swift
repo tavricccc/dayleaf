@@ -956,34 +956,33 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(Day.weeks(ofMonth: try XCTUnwrap(Day.date(from: "2026-08-15"))).count, 6)
     }
 
-    func testTheEntryLine() async throws {
+    func testThePanelSendsAndGoesOn() async throws {
         let capture = Capture(library: library)
-        (capture.line, capture.linesAreThoughts) = ("", false)
-        defer { (capture.line, capture.linesAreThoughts) = ("", false) }
+        defer { capture.text = "" }
+        capture.open(.task)
+        capture.text = "   "
+        capture.send(goesOn: true)
+        XCTAssertNil(read(Todo.inbox))
+        for text in ["交作業 #學校", "買票 明天"] {
+            capture.text = text
+            capture.send(goesOn: true)
+            XCTAssertEqual(capture.text, "")
+            XCTAssertTrue(capture.isOpen)
+        }
+        let tomorrow = Day.stamp(of: Day.adding(1, to: .now))
+        XCTAssertEqual(read(Todo.inbox), "- [ ] 交作業 #學校\n- [ ] 買票 @\(tomorrow)\n")
+        capture.mode = .day
+        capture.text = "明天的天空"
+        capture.send()
+        XCTAssertFalse(capture.isOpen)
+        XCTAssertEqual(read(Day.path(for: .now, .thoughts))?.hasSuffix(" 明天的天空\n"), true)
+    }
+
+    func testTheRhythmKnowsHowMuchWasWritten() async throws {
         let day = Day.start(of: .now)
-        capture.line = "   "
-        XCTAssertFalse(capture.sendLine(on: day))
-        capture.line = "交作業 #學校"
-        XCTAssertTrue(capture.sendLine(on: day))
-        XCTAssertEqual(capture.line, "")
-        XCTAssertNil(library.notice)
-        // What goes to another day says so.
-        capture.line = "買票 明天"
-        XCTAssertTrue(capture.sendLine(on: day))
-        XCTAssertEqual(library.notice?.text, "已加到明天")
-        capture.line = "整理桌面"
-        XCTAssertTrue(capture.sendLine(on: nil))
-        XCTAssertEqual(
-            read(Todo.inbox),
-            "- [ ] 交作業 #學校 @\(Day.stamp(of: day))\n- [ ] 買票 @\(Day.stamp(of: Day.adding(1, to: day)))\n- [ ] 整理桌面\n")
-        capture.linesAreThoughts = true
-        capture.line = "明天的天空"
-        XCTAssertTrue(capture.sendLine(on: day))
-        XCTAssertEqual(read(Day.path(for: day, .thoughts))?.hasSuffix(" 明天的天空\n"), true)
-        // There are only tasks where no day is on screen.
-        capture.line = "背稿"
-        XCTAssertTrue(capture.sendLine(on: nil))
-        XCTAssertEqual(read(Todo.inbox)?.hasSuffix("- [ ] 背稿\n"), true)
+        try write(String(repeating: "字", count: 500) + "\n", Day.path(for: day))
+        await library.reload()
+        XCTAssertEqual(library.diaryLengths[day], 500)
     }
 
     func testRenamingNeverReplacesAnotherNote() throws {

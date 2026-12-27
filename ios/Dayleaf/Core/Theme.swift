@@ -44,6 +44,10 @@ struct Theme: Decodable, Identifiable, Equatable {
     var paper: Color { Color(uiColor: UIColor(hex: dark ? 0x161817 : 0xFFFFFF)) }
     /// Hairlines separating sections and rows.
     var line: Color { Color(uiColor: UIColor(hex: dark ? 0x1E201E : 0xEDEDEB)) }
+    /// Faint rings and days outside the month.
+    var faint: Color { Color(uiColor: UIColor(hex: dark ? 0x4A4F4B : 0xC3C7C4)) }
+    /// Quiet accent for lines of written days.
+    var accentQuiet: Color { Color(uiColor: UIColor(hex: dark ? 0x4C6A58 : 0xA9C4B3)) }
     /// Written on `editorBg`, in the shade of the ground: panels, cards and empty days.
     var panel: Color { cardBg.color }
 

@@ -7,6 +7,8 @@ struct Note: Identifiable, Hashable, Sendable {
     var modified: Date
     /// What its links to other notes say.
     var links: [String] = []
+    /// How much is written in it.
+    var length = 0
 
     var name: String { Vault.displayName(of: id) }
     var folder: String { Vault.folder(of: id) }
@@ -27,10 +29,21 @@ actor NoteIndex {
         var modified: Date
         var size: Int
         var text: String
+        /// Characters of `text` without the space around them.
+        let length: Int
         var excerpt: String
         var links: [String]
         var todos: [Todo]
         var thoughts: [Thought]
+
+        init(
+            modified: Date, size: Int, text: String, excerpt: String, links: [String], todos: [Todo],
+            thoughts: [Thought]
+        ) {
+            (self.modified, self.size, self.text, self.excerpt) = (modified, size, text, excerpt)
+            (self.links, self.todos, self.thoughts) = (links, todos, thoughts)
+            length = text.trimmingCharacters(in: .whitespacesAndNewlines).count
+        }
     }
 
     /// As much of a Typst document as its card can show.
@@ -99,7 +112,8 @@ actor NoteIndex {
         entries = found
         let notes = found.map { path, entry in
             Note(
-                id: path, excerpt: entry.excerpt, modified: entry.modified, links: entry.links)
+                id: path, excerpt: entry.excerpt, modified: entry.modified, links: entry.links,
+                length: entry.length)
         }.sorted { ($0.modified, $1.id) > ($1.modified, $0.id) }
         return Listing(
             notes: notes,
