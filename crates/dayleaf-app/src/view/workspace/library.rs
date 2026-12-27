@@ -12,7 +12,7 @@ use crate::app::workspace::library::{
 };
 use crate::app::workspace::writing::{WritingArea, diary_day_of, local_today};
 use crate::view::writing::bold_text;
-use crate::view::writing::page::{HeadTools, SMALL, TEXT, draw_none, draw_title, margin};
+use crate::view::writing::page::{HeadTools, SMALL, TEXT, draw_hero_header, draw_none, margin};
 use crate::view::writing::tiles::truncate_to_width;
 
 /// Size of the name of the page.
@@ -403,8 +403,15 @@ fn draw_head(
         .filter(|folder| Some(*folder) != root)
         .and_then(Path::parent);
     let Some(parent) = parent else {
-        let name = truncate_to_width(frame, FontKind::Ui, TITLE, &name, right - left);
-        draw_title(app, frame, area, &name, "");
+        let count = app.library.cards.len();
+        let line1 = home();
+        let line2 = if folder.is_some() && folder != root {
+            name.clone()
+        } else {
+            "最近修改".to_owned()
+        };
+        draw_hero_header(app, frame, area, &count.to_string(), &line1, &line2);
+        let _ = (left, right, TITLE);
         return;
     };
     let baseline = area.y + 24.0;

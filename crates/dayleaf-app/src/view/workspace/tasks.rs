@@ -9,8 +9,8 @@ use crate::app::workspace::writing::{TasksHits, local_today};
 use crate::icons::{self, UiIcon};
 use crate::theme::{PAPER_MAX_WIDTH, RADIUS_ROW};
 use crate::view::writing::page::{
-    ENTRY_GAP, ENTRY_H, HEAD_H, HeadTools, LABEL_H, SMALL, draw_entry, draw_label, draw_none,
-    draw_title, margin,
+    ENTRY_GAP, ENTRY_H, HEAD_H, HeadTools, LABEL_H, SMALL, draw_entry, draw_hero_header,
+    draw_label, draw_none, margin,
 };
 use crate::view::writing::tiles::{draw_chip, draw_thumb, flow_chips, measure_chip};
 use crate::view::writing::todo_row::{BLEED, TodoRows};
@@ -41,12 +41,19 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
         .iter()
         .filter(|t| !t.done && t.day.is_some_and(|d| d < today))
         .count();
-    let sub = if late_count > 0 {
-        format!("{} · {late_count} 件過期", t!("writing-area-tasks"))
+    let late_line = if late_count > 0 {
+        format!("{late_count} 件過期")
     } else {
-        t!("writing-area-tasks").to_owned()
+        String::new()
     };
-    draw_title(app, frame, area, &open_count.to_string(), &sub);
+    draw_hero_header(
+        app,
+        frame,
+        area,
+        &open_count.to_string(),
+        t!("writing-area-tasks"),
+        &late_line,
+    );
     if app.writing.index.has_inbox {
         hits.open_inbox_btn = HeadTools::new(area).icon(app, frame, UiIcon::FileText);
     }

@@ -10,8 +10,8 @@ use crate::app::App;
 use crate::app::workspace::writing::{DayViewHits, active_diary_day, local_today};
 use crate::theme::RADIUS_ROW;
 use crate::view::writing::page::{
-    ENTRY_GAP, ENTRY_H, HEAD_H, HeadTools, NARROW, SMALL, TEXT, draw_entry, draw_none, draw_title,
-    margin, week_height,
+    ENTRY_GAP, ENTRY_H, HEAD_H, HeadTools, NARROW, SMALL, TEXT, draw_entry, draw_hero_header,
+    draw_none, margin, week_height,
 };
 use crate::view::writing::todo_row::{BLEED, TodoRows};
 
@@ -28,11 +28,12 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     frame.rect(area, app.palette.editor_bg);
     let today = local_today();
 
-    draw_title(
+    draw_hero_header(
         app,
         frame,
         area,
-        &day.name_zh_tw(today),
+        &day.day.to_string(),
+        &format!("{}月", day.month),
         day.weekday_zh_tw(),
     );
     if day != today {

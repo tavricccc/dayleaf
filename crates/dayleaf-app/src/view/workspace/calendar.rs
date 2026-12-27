@@ -13,7 +13,7 @@ use crate::app::workspace::writing::{CalendarHits, local_today};
 use crate::icons::Direction;
 use crate::theme::{R_BADGE, R_BUD, R_CARD, R_DAYCARD};
 use crate::view::writing::page::{
-    HEAD_H, HeadTools, NARROW, SMALL, TEXT, draw_none, draw_title, margin,
+    HEAD_H, HeadTools, NARROW, SMALL, TEXT, draw_hero_header, draw_none, margin,
 };
 use crate::view::writing::tiles::truncate_to_width;
 use crate::view::writing::todo_row::TodoRows;
@@ -37,8 +37,14 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     let mut hits = CalendarHits::default();
     frame.rect(area, app.palette.editor_bg);
 
-    let title = format!("{}月", first.month);
-    draw_title(app, frame, area, &title, &first.year.to_string());
+    draw_hero_header(
+        app,
+        frame,
+        area,
+        &first.month.to_string(),
+        "月",
+        &first.year.to_string(),
+    );
     let mut tools = HeadTools::new(area);
     hits.next = tools.arrow(app, frame, Direction::Right);
     hits.prev = tools.arrow(app, frame, Direction::Left);

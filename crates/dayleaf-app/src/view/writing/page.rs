@@ -9,34 +9,50 @@ pub(crate) use crate::layout::page::*;
 use crate::theme::{R_CHIP, RADIUS_ROW};
 use crate::view::writing::tiles::{draw_chip, measure_chip};
 
-/// Draw the title of a page (minimal: regular/light large heading, no bold) with a quiet word beside it; returns where they end.
-pub(crate) fn draw_title(
+/// Draw the minimal hero header: a large thin 76px number with two stacked 16px lines at its foot.
+/// Line 1 is drawn in `ink`, line 2 in `soft ink`. Returns the right edge of the header block.
+pub(crate) fn draw_hero_header(
     app: &App,
     frame: &mut Frame<'_>,
     area: Rect,
-    title: &str,
-    sub: &str,
+    number: &str,
+    line1: &str,
+    line2: &str,
 ) -> f32 {
     let p = &app.palette;
-    let (size, baseline) = (if area.w < NARROW { 28.0 } else { 32.0 }, area.y + 26.0);
+    let x = area.x + margin(area);
+    let num_size = if area.w < NARROW { 60.0 } else { 76.0 };
+    let num_baseline = area.y + num_size * 0.78;
     let end = frame.text(
         FontKind::Ui,
-        size,
-        area.x + margin(area),
-        baseline,
-        title,
+        num_size,
+        x - 4.0,
+        num_baseline,
+        number,
         p.text,
         area,
     );
-    frame.text(
+    let side_x = end + 12.0;
+    let line_size = if area.w < NARROW { 15.0 } else { 16.0 };
+    let end1 = frame.text(
         FontKind::Ui,
-        TEXT,
-        end + 12.0,
-        baseline,
-        sub,
+        line_size,
+        side_x,
+        num_baseline - 20.0,
+        line1,
+        p.text,
+        area,
+    );
+    let end2 = frame.text(
+        FontKind::Ui,
+        line_size,
+        side_x,
+        num_baseline + 1.0,
+        line2,
         p.text_muted,
         area,
-    )
+    );
+    end1.max(end2)
 }
 
 /// The buttons at the right end of the title line, laid out from right to left.
