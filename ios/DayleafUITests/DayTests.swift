@@ -41,7 +41,8 @@ final class DayTests: FlowTestCase {
         app.buttons["交英文作業"].press(forDuration: 1)
         XCTAssertTrue(app.buttons["打開筆記"].waitForExistence(timeout: 5))
         capture("91-task-menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(app.buttons["打開筆記"].waitForNonExistence(timeout: 5))
         settle()
 
         write("pack the bag")
