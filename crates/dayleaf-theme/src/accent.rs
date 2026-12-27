@@ -80,7 +80,7 @@ impl Hue {
     /// Base saturated RGB color of this hue.
     pub const fn color(self) -> Rgba {
         match self {
-            Self::Leaf => Rgba::hex(0x4F8A63),
+            Self::Leaf => Rgba::hex(0x3F7A56),
             Self::Blue => Rgba::hex(0x2B7FFE),
             Self::Cyan => Rgba::hex(0x0091B8),
             Self::Teal => Rgba::hex(0x009589),
@@ -141,6 +141,8 @@ pub struct Accent {
     pub soft: Rgba,
     /// Text and icons on `soft`, and links.
     pub text: Rgba,
+    /// Quiet accent for written-day bars and lines.
+    pub quiet: Rgba,
 }
 
 /// Lowest contrast of [`Accent::on_fill`] on [`Accent::fill`].
@@ -174,11 +176,17 @@ impl Accent {
             )
         };
         let soft = mix_oklab(hue, paper, soft);
+        let quiet = if dark {
+            mix_oklab(hue, paper, 0.42)
+        } else {
+            mix_oklab(hue, paper, 0.40)
+        };
         Self {
             fill: mixed_until(hue, fill, ON_FILL_CONTRAST, paper),
             on_fill: paper,
             soft,
             text: mixed_until(hue, text, TEXT_CONTRAST, soft),
+            quiet,
         }
     }
 }
@@ -258,8 +266,8 @@ mod tests {
         let expected: [(Hue, [&str; 4], [&str; 4]); 11] = [
             (
                 Hue::Leaf,
-                ["#417452", "#FFFFFF", "#E4EDE6", "#345940"],
-                ["#72A180", "#0D0E0D", "#1E2A21", "#B4CDBB"],
+                ["#346647", "#FFFFFF", "#E1EAE4", "#2B5039"],
+                ["#669476", "#0D0E0D", "#1A271E", "#ADC6B5"],
             ),
             (
                 Hue::Blue,
