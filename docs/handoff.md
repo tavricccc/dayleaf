@@ -68,7 +68,6 @@
 - 沒有 Mac：iOS 由 GitHub 編譯和測試，畫面用 x86sim 看，步驟在 `AGENTS.md`。
 - iOS 的介面測試全部一起跑會超過 40 分鐘上限，用 `only` 分兩批跑。iPad 的自動測試還沒跑過。
 - Worker 名稱為 `dayleaf`，部署在 `https://dayleaf.tavric.qzz.io`。D1 和 R2 維持內部名稱 `plinth-sync`，因為 Cloudflare 無法改名。筆記庫的隱藏資料夾改為 `.dayleaf`（雲端資料未使用舊名稱）。部署用 `npm run deploy`，設定在 `cloudflare.config.ts` 和 `wrangler.config.ts`；測試和本機執行讀 `wrangler.jsonc`。
-- 舊的 Worker `plinth-sync` 還開著，用同一個資料庫。所有裝置都換到新網址後可以刪掉。
 - 重新打包 Windows 時，先清掉 `bundle/stage/fonts` 的舊檔。
 - **上游授權**：dbed7fdd 之後是 GPL。不可移植：384660f8、04b70486、54732b9c、5d4fc0de、9381d149、3e29a07b、5cd73af4、f0aa0571。可移植：1084d693、1618b366、dc542b2f、3aa91bea。
 
