@@ -531,6 +531,14 @@ export function note(parts) {
   });
   const editorBox = h("div.editor");
   const links = h("div.links");
+  const small = h("span.note-file");
+
+  /** A note that opens with its own title does not need its name above it. */
+  function drawName(text) {
+    const title = text.replace(/^---\r?\n[\s\S]*?\n---\r?\n/, "").trimStart().match(/^# +(.+?)\s*#*\s*(?:\n|$)/)?.[1];
+    name.hidden = Boolean(title) && fresh !== path;
+    small.textContent = name.hidden && plain(title) !== store.nameOf(path) ? store.nameOf(path) : "";
+  }
 
   function drawOutline(text) {
     let fenced = false;
@@ -566,6 +574,12 @@ export function note(parts) {
   }
 
   const more = h("button.round", { "aria-label": "更多", onclick: () => menu(more, [
+    { text: "插入表格", run: () => editor.addTable() },
+    null,
+    { text: "重新命名…", run: async () => {
+      const to = await ask({ title: "重新命名", value: store.nameOf(path), action: "重新命名" });
+      if (to) rename(to);
+    } },
     { text: "移到資料夾…", run: async () => {
       const folders = [...new Set(store.all().map((note) => store.folderOf(note.path)))].sort();
       const target = await ask({ title: "移到資料夾", value: store.folderOf(path), action: "移動", options: ["", ...folders.filter(Boolean)].map((value) => ({ value, text: value || "最上層" })) });
@@ -590,6 +604,7 @@ export function note(parts) {
     const text = await store.versionText(path, wanted);
     store.write(path, text, { now: true });
     editor.replace(text);
+    drawName(text);
   }
 
   const back = store.folderOf(path);
@@ -597,10 +612,11 @@ export function note(parts) {
   const el = h("section.page",
     h("header.head", { style: { "padding-bottom": "8px", "align-items": "center" } },
       h("a.round", { href: `#/notes/${back.split("/").map(encodeURIComponent).join("/")}`, "aria-label": back || "筆記" }, icon("back")),
-      h("span", { style: { flex: "1" } }),
+      small,
       more),
     h("div.note.scroll.page-scroll", { onclick: (event) => event.target.matches(".note, .paper") && editor.focusEnd() }, holder, outline));
   const editor = noteEditor(editorBox, path, { hint: "寫點什麼", onText: drawOutline });
+  drawName(editor.text);
   drawOutline(editor.text);
   drawLinks();
   return {
@@ -614,7 +630,7 @@ export function note(parts) {
     update(paths) {
       if (!paths.has(path)) return drawLinks();
       const text = store.textOf(path);
-      if (text !== null) (editor.replace(text), drawOutline(text));
+      if (text !== null) (editor.replace(text), drawName(text), drawOutline(text));
     },
     leave: () => (store.flush(), editor.destroy()),
   };

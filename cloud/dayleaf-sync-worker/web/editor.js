@@ -7,18 +7,48 @@ import { search, searchKeymap } from "@codemirror/search";
 import { Annotation, EditorState, RangeSetBuilder, StateField } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, drawSelection, keymap, placeholder } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
+import { TableStyle, TableTheme, insertEmptyMarkdownTable, markdownTables, tableEvent } from "codemirror-markdown-tables";
+import { codeLanguages } from "./languages.js";
+import { inlineMath, mathBlocks } from "./math.js";
 
 const fromOutside = Annotation.define();
+
+/** Changes that the user did not make. Tables are aligned when a note opens, which alone must not save it. */
+const isQuiet = (tr) => tr.annotation(fromOutside) || tr.annotation(tableEvent) === "table.format";
 
 const colors = HighlightStyle.define([
   { tag: tags.strong, class: "md-strong" },
   { tag: tags.emphasis, class: "md-em" },
   { tag: tags.strikethrough, class: "md-strike" },
   { tag: tags.monospace, class: "md-code" },
-  { tag: [tags.link, tags.url], class: "md-link" },
+  { tag: tags.link, class: "md-link" },
+  { tag: tags.url, class: "md-link md-url" },
   { tag: tags.processingInstruction, class: "md-mark" },
   { tag: tags.contentSeparator, class: "md-mark" },
+  { tag: tags.comment, class: "code-quiet" },
+  { tag: [tags.keyword, tags.operatorKeyword, tags.modifier, tags.tagName], class: "code-word" },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp, tags.attributeValue], class: "code-text" },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom], class: "code-value" },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.typeName, tags.className, tags.attributeName], class: "code-name" },
 ]);
+
+const CALLOUTS = { NOTE: "備註", TIP: "提示", IMPORTANT: "重要", WARNING: "警告", CAUTION: "注意" };
+
+class Label extends WidgetType {
+  constructor(text) {
+    super();
+    this.text = text;
+  }
+  eq(other) {
+    return other.text === this.text;
+  }
+  toDOM() {
+    const label = document.createElement("span");
+    label.className = "md-label";
+    label.textContent = this.text;
+    return label;
+  }
+}
 
 class Box extends WidgetType {
   constructor(done) {
@@ -157,8 +187,14 @@ function decorate(view, options) {
           }
           return false;
         } else if (name === "Blockquote") {
-          for (let n = state.doc.lineAt(node.from).number; n <= state.doc.lineAt(node.to).number; n++) {
-            add(state.doc.line(n).from, null, lineOf("md-quote"));
+          const first = state.doc.lineAt(node.from);
+          const callout = first.text.slice(node.from - first.from).match(/^(>\s*)\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i);
+          const kind = callout?.[2].toUpperCase();
+          for (let n = first.number; n <= state.doc.lineAt(node.to).number; n++) {
+            add(state.doc.line(n).from, null, lineOf(kind ? `md-quote md-callout is-${kind.toLowerCase()}` : "md-quote"));
+          }
+          if (kind && !isActive(node.from)) {
+            add(node.from, first.to, Decoration.replace({ widget: new Label(CALLOUTS[kind]) }));
           }
         } else if (name === "QuoteMark" && !isActive(node.from)) {
           add(node.from, Math.min(node.to + 1, state.doc.lineAt(node.from).to), hide);
@@ -184,10 +220,6 @@ function decorate(view, options) {
             add(node.from + 1, node.from + 1 + parts[1].length,
               Decoration.mark({ class: "md-go", attributes: { "data-go": parts[2].trim().replace(/^<|>$|\s+"[^"]*"$/g, "") } }));
             add(node.from + 1 + parts[1].length, node.to, hide);
-          }
-        } else if (name === "Table") {
-          for (let n = state.doc.lineAt(node.from).number; n <= state.doc.lineAt(node.to).number; n++) {
-            add(state.doc.line(n).from, null, lineOf("md-table"));
           }
         }
       },
@@ -227,6 +259,9 @@ function decorate(view, options) {
         add(end - 2, end, hide);
       }
       add(start, end, Decoration.mark({ class: "md-lit" }));
+    }
+    for (const { start, end, widget } of inlineMath(text, from)) {
+      if (!isCode(start) && !isActive(start)) add(start, end, Decoration.replace({ widget }));
     }
     for (const match of text.matchAll(TOKEN)) {
       const start = from + match.index + match[1].length;
@@ -301,6 +336,15 @@ function frontMatter({ doc }) {
   return builder.finish();
 }
 
+const tables = markdownTables({
+  theme: TableTheme.light,
+  style: TableStyle.default,
+  handlePosition: "outside",
+  lineWrapping: "wrap",
+  markdownConfig: { base: markdownLanguage },
+  extensions: [syntaxHighlighting(colors)],
+});
+
 function wrap(mark) {
   return (view) => {
     const { from, to } = view.state.selection.main;
@@ -350,7 +394,9 @@ export function createEditor(parent, text, { onChange, onOpen, picture, onFiles,
         history(),
         drawSelection(),
         EditorView.lineWrapping,
-        markdown({ base: markdownLanguage }),
+        markdown({ base: markdownLanguage, codeLanguages }),
+        tables,
+        mathBlocks,
         syntaxHighlighting(colors),
         properties,
         preview({ picture }),
@@ -371,7 +417,7 @@ export function createEditor(parent, text, { onChange, onOpen, picture, onFiles,
           ...defaultKeymap,
         ]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged && !update.transactions.some((tr) => tr.annotation(fromOutside))) onChange(read());
+          if (update.transactions.some((tr) => tr.docChanged && !isQuiet(tr))) onChange(read());
         }),
         EditorView.domEventHandlers({
           mousedown(event, view) {
@@ -399,6 +445,11 @@ export function createEditor(parent, text, { onChange, onOpen, picture, onFiles,
       return view.hasFocus;
     },
     focus: () => view.focus(),
+    addTable() {
+      const line = view.state.doc.lineAt(view.state.selection.main.head);
+      view.dispatch({ selection: { anchor: line.to } });
+      insertEmptyMarkdownTable({ size: { rows: 3, cols: 3 } })(view);
+    },
     focusEnd: () => view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true }) ?? view.focus(),
     /** Takes a text from elsewhere and only touches what differs, so that the caret stays. */
     replace(next) {

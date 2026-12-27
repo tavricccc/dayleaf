@@ -56,7 +56,8 @@
 
 ## 網頁版
 
-- 沒有框架，也不用建置，只有編輯器例外：來源是 `web/editor.js`，改完跑 `npm run build:web` 產生 `public/js/editor.js`，兩個檔案一起提交。
+- 沒有框架，也不用建置，只有編輯器例外：來源是 `web/`，改完跑 `npm run build:web`，產生的 `public/js/editor.js`、`public/js/editor/` 和 `public/katex/` 一起提交。數學式和程式碼上色用到才下載。
+- 表格用 `codemirror-markdown-tables`。它開筆記時會自動對齊表格，`isQuiet` 讓這種改動不存檔；選單的中文在 `web/build.mjs` 建置時換上，套件改版對不上會直接報錯。
 - 登入後一次讀進所有筆記的文字，之後只傳改動（`POST /v1/vaults/{vault}/edit`，附上原本的雜湊值，伺服器發現有人先改過就拒絕）。
 - 編輯器裡自製的元件（圖片、勾選框）只能改自己外框裡面的內容。換掉外框本身，編輯器會當成打字寫進筆記。
 - 字型由 `scripts/web-fonts.py` 切成小塊，瀏覽器只下載用到的字。
