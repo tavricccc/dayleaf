@@ -55,12 +55,17 @@ struct Accent: Equatable {
     let text: UIColor
 
     private init(_ hue: Hue, dark: Bool) {
-        let paper = UIColor(hex: dark ? 0x1F2521 : 0xFCFDFB)
-        onFill = paper
-        soft = hue.ui.mixed(with: paper, share: dark ? 0.26 : 0.15)
-        fill = hue.ui.mixed(with: dark ? .white : .black, from: dark ? 0.80 : 0.88, until: 4.5, against: paper)
-        text = hue.ui.mixed(
-            with: dark ? .white : UIColor(hex: 0x0C140E), from: dark ? 0.42 : 0.62, until: 6.2, against: soft)
+        let ground = UIColor(hex: dark ? 0x000000 : 0xFFFFFF)
+        onFill = dark ? UIColor(hex: 0x0D0E0D) : .white
+        if hue == .leaf {
+            fill = UIColor(hex: dark ? 0x9ED3B2 : 0x3F7A56)
+            soft = UIColor(hex: dark ? 0x4C6A58 : 0xA9C4B3)
+            text = fill
+        } else {
+            soft = hue.ui.mixed(with: ground, share: dark ? 0.42 : 0.34)
+            fill = hue.ui.mixed(with: dark ? .white : .black, from: dark ? 0.72 : 0.86, until: 4.5, against: ground)
+            text = fill
+        }
     }
 
     private static let all = Hue.allCases.reduce(into: [[Hue: Accent]](repeating: [:], count: 2)) { all, hue in

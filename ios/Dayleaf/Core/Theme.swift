@@ -32,8 +32,18 @@ struct Theme: Decodable, Identifiable, Equatable {
     var ink: Color { text.color }
     /// Text on `ink`.
     var onInk: Color { onText.color }
-    /// Behind fields and quiet chips, and below the pointer.
-    var wash: Color { ink.opacity(dark ? 0.06 : 0.05) }
+    /// Behind chosen rows, tabs and segments: black 6% light, white 11% dark.
+    var chosen: Color { dark ? .white.opacity(0.11) : .black.opacity(0.06) }
+    /// Quiet wash behind fields and chips.
+    var wash: Color { chosen }
+    /// Hairline edge of glass and dark paper: black 7% light, white 8% dark.
+    var glassEdge: Color { dark ? .white.opacity(0.08) : .black.opacity(0.07) }
+    /// Ground of folders.
+    var folder: Color { Color(uiColor: UIColor(hex: dark ? 0x1D201E : 0xF3F4F2)) }
+    /// Note cards, dialogs and menus.
+    var paper: Color { Color(uiColor: UIColor(hex: dark ? 0x161817 : 0xFFFFFF)) }
+    /// Hairlines separating sections and rows.
+    var line: Color { Color(uiColor: UIColor(hex: dark ? 0x1E201E : 0xEDEDEB)) }
     /// Written on `editorBg`, in the shade of the ground: panels, cards and empty days.
     var panel: Color { cardBg.color }
 
@@ -90,7 +100,7 @@ final class Appearance {
 
     init() {
         FontFiles.register()
-        let typeface = UserDefaults.standard.string(forKey: "typeface").flatMap(Typeface.with) ?? .builtIn
+        let typeface = UserDefaults.standard.string(forKey: "typeface").flatMap(Typeface.with) ?? .system
         Typeface.current = typeface
         self.typeface = typeface
         let id = UserDefaults.standard.string(forKey: "theme")

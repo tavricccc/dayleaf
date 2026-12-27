@@ -10,11 +10,29 @@ extension Animation {
 extension View {
     /// Raised above the paper: a bar, a panel or a menu that floats, and the entry line.
     func floating(_ theme: Theme, _ leaf: Leaf) -> some View {
-        background {
-            leaf.fill(theme.popupBg.color)
-                .shadow(color: .black.opacity(theme.dark ? 0.35 : 0.05), radius: 2, y: 1)
-                .shadow(color: .black.opacity(theme.dark ? 0.4 : 0.1), radius: 18, y: 8)
-        }
+        modifier(GlassSurfaceModifier(theme: theme, cornerRadius: leaf.radius))
+    }
+
+    /// Paper surface with a soft, clearly visible shadow (note cards, folders).
+    func paperShadow(_ theme: Theme) -> some View {
+        shadow(color: .black.opacity(theme.dark ? 0.40 : 0.05), radius: 1.5, y: 1)
+            .shadow(color: .black.opacity(theme.dark ? 0.50 : 0.08), radius: 12, y: 8)
+    }
+
+    /// Flat paper background with optional dark-mode hairline edge.
+    func flatPaper(_ theme: Theme, radius: CGFloat = 14) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(theme.paper, in: shape)
+            .overlay {
+                if theme.dark {
+                    shape.strokeBorder(.white.opacity(0.08), lineWidth: 1)
+                }
+            }
+    }
+
+    /// Real Liquid Glass on iOS 26+, `.ultraThinMaterial` fallback on iOS 17-18, solid if Reduce Transparency is on.
+    func glassCapsule(_ theme: Theme, interactive: Bool = true) -> some View {
+        modifier(GlassCapsuleModifier(theme: theme, interactive: interactive))
     }
 
     // MARK: Zoom
@@ -84,6 +102,51 @@ struct TopFade: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct GlassSurfaceModifier: ViewModifier {
+    let theme: Theme
+    let cornerRadius: CGFloat
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if reduceTransparency {
+            content.background(theme.paper, in: shape)
+                .overlay { shape.strokeBorder(theme.glassEdge, lineWidth: 1) }
+                .shadow(color: .black.opacity(theme.dark ? 0.45 : 0.09), radius: 14, y: 8)
+        } else if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
+                .overlay { shape.strokeBorder(theme.glassEdge, lineWidth: 1) }
+                .shadow(color: .black.opacity(theme.dark ? 0.45 : 0.09), radius: 14, y: 8)
+        }
+    }
+}
+
+private struct GlassCapsuleModifier: ViewModifier {
+    let theme: Theme
+    let interactive: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if reduceTransparency {
+            content.background(theme.paper, in: .capsule)
+                .overlay { Capsule().strokeBorder(theme.glassEdge, lineWidth: 1) }
+                .shadow(color: .black.opacity(theme.dark ? 0.45 : 0.09), radius: 14, y: 8)
+        } else if #available(iOS 26.0, *) {
+            if interactive {
+                content.glassEffect(.regular.interactive(), in: .capsule)
+            } else {
+                content.glassEffect(.regular, in: .capsule)
+            }
+        } else {
+            content.background(.ultraThinMaterial, in: .capsule)
+                .overlay { Capsule().strokeBorder(theme.glassEdge, lineWidth: 1) }
+                .shadow(color: .black.opacity(theme.dark ? 0.45 : 0.09), radius: 14, y: 8)
         }
     }
 }

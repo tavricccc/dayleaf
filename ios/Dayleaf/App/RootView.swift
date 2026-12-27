@@ -82,11 +82,15 @@ struct RootView: View {
     }
 
     private var tabs: some View {
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: .bottomTrailing) {
             if showsTabs {
                 TabBar().transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            } else if isWide, library.document == nil, !capture.isOpen, !capture.isTyping {
+                FloatingPlusButton()
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
             }
         }
+        .frame(maxWidth: .infinity, alignment: isWide ? .trailing : .center)
         .animation(.glide, value: showsTabs)
         .ignoresSafeArea(.keyboard)
     }

@@ -47,53 +47,121 @@ struct InsertLabel: View {
     }
 }
 
-/// The four places of the app, unless they stand in the sidebar.
+/// The four places of the app as a floating glass capsule (icons only, no text) at the bottom left,
+/// and the round glass plus button at the bottom right.
 struct TabBar: View {
     /// What the screens above keep free for it at their end.
-    static let height: CGFloat = 58
+    static let height: CGFloat = 76
 
     @Environment(Library.self) private var library
+    @Environment(Capture.self) private var capture
     @Environment(\.theme) private var theme
     @Namespace private var mark
+    @Namespace private var glass
+    /// Space below for the home indicator.
+    @State private var inset: CGFloat = 0
 
     var body: some View {
-        HStack(spacing: 0) {
+        barContent
+            .padding(.horizontal, 18)
+            .frame(maxWidth: 520)
+            .padding(.top, 28)
+            .padding(.bottom, inset > 20 ? -8 : 10)
+            .frame(maxWidth: .infinity)
+            .background {
+                LinearGradient(
+                    colors: [theme.editorBg.color.opacity(0), theme.editorBg.color.opacity(0.92)],
+                    startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { inset = $0 }
+            .sensoryFeedback(.selection, trigger: library.tab)
+    }
+
+    @ViewBuilder
+    private var barContent: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 12) {
+                HStack(spacing: 12) {
+                    capsule
+                    Spacer(minLength: 0)
+                    plusButton
+                }
+            }
+        } else {
+            HStack(spacing: 12) {
+                capsule
+                Spacer(minLength: 0)
+                plusButton
+            }
+        }
+    }
+
+    private var capsule: some View {
+        HStack(spacing: 2) {
             ForEach(Library.Tab.allCases, id: \.self, content: button)
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 4)
-        .padding(.bottom, 2)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .frame(height: Self.height)
-        .background { theme.editorBg.color.ignoresSafeArea() }
-        // As in the bar of the system, larger text is shown when a tab is held.
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(4)
+        .glassCapsule(theme)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
         .accessibilityIdentifier("tabs")
-        .sensoryFeedback(.selection, trigger: library.tab)
+    }
+
+    private var plusButton: some View {
+        Button { capture.open() } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 22, weight: .regular))
+                .foregroundStyle(theme.ink)
+                .frame(width: 56, height: 56)
+                .contentShape(.circle)
+        }
+        .glassCapsule(theme)
+        .buttonStyle(PressStyle(scale: 0.92))
+        .accessibilityLabel("新增")
+        .accessibilityIdentifier("add")
     }
 
     private func button(_ tab: Library.Tab) -> some View {
         let isOn = library.tab == tab
-        return Button { withAnimation(.quick) { library.go(to: tab) } } label: {
-            VStack(spacing: 3) {
-                Image(systemName: tab.symbol).font(.system(size: 18, weight: .regular)).frame(height: 22)
-                    .accessibilityHidden(true)
-                Text(tab.title).interfaceFont(11, style: .caption2)
-            }
-            .foregroundStyle(isOn ? theme.accent.text.color : theme.textMuted.color)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                if isOn { Leaf.day.fill(theme.accent.soft.color).matchedGeometryEffect(id: "mark", in: mark) }
-            }
-            .contentShape(.rect)
+        return Button { withAnimation(.glide) { library.go(to: tab) } } label: {
+            Image(systemName: isOn ? tab.chosenSymbol : tab.symbol)
+                .font(.system(size: 19, weight: .regular))
+                .foregroundStyle(isOn ? theme.accent.text.color : theme.textMuted.color)
+                .frame(width: 54, height: 48)
+                .background {
+                    if isOn {
+                        Capsule().fill(theme.chosen).matchedGeometryEffect(id: "mark", in: mark)
+                    }
+                }
+                .contentShape(.capsule)
         }
-        .buttonStyle(PressStyle(scale: 0.94))
+        .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
-        .accessibilityShowsLargeContentViewer { Label(tab.title, systemImage: tab.symbol) }
+    }
+}
+
+/// The floating round glass plus button shown at the bottom right on wide screens (iPad).
+struct FloatingPlusButton: View {
+    @Environment(Capture.self) private var capture
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button { capture.open() } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 22, weight: .regular))
+                .foregroundStyle(theme.ink)
+                .frame(width: 56, height: 56)
+                .contentShape(.circle)
+        }
+        .glassCapsule(theme)
+        .buttonStyle(PressStyle(scale: 0.92))
+        .accessibilityLabel("新增")
+        .accessibilityIdentifier("add")
+        .padding(.trailing, 24)
+        .padding(.bottom, 24)
     }
 }
 
@@ -107,11 +175,20 @@ extension Library.Tab {
         }
     }
 
+    var chosenSymbol: String {
+        switch self {
+        case .today: "sun.max.fill"
+        case .calendar: "calendar"
+        case .tasks: "checkmark.circle.fill"
+        case .notes: "note.text"
+        }
+    }
+
     var symbol: String {
         switch self {
-        case .today: "leaf"
+        case .today: "sun.max"
         case .calendar: "calendar"
-        case .tasks: "checklist"
+        case .tasks: "checkmark.circle"
         case .notes: "note.text"
         }
     }
