@@ -634,6 +634,17 @@ impl App {
 
     /// Keyboard handler while Calendar or Tasks is on screen and nothing in it is being written.
     pub(in crate::app) fn on_key_area_page(&mut self, event: &KeyPress) {
+        let no_mod = !self.pointer.modifiers.control_key()
+            && !self.pointer.modifiers.alt_key()
+            && !self.pointer.modifiers.super_key();
+        if no_mod
+            && matches!(&event.logical_key, Key::Character(c) if c.eq_ignore_ascii_case("n"))
+            && self.plus_button_shown()
+            && !self.writing.capture.open
+        {
+            self.open_capture(None);
+            return;
+        }
         if self.calendar_shown() {
             match &event.logical_key {
                 Key::Named(NamedKey::ArrowLeft | NamedKey::PageUp) => self.turn_month(-1),
