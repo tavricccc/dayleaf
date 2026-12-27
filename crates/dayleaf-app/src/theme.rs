@@ -459,8 +459,6 @@ pub const R_DAYCARD: Corners = Corners::all(12.0);
 pub const R_BOX: Corners = Corners::all(6.0);
 /// Folder card corner radius.
 pub const R_FOLDER: Corners = Corners::all(14.0);
-/// Panel beside a day (no surface in minimal design; kept for layout callers).
-pub const R_PANEL: Corners = Corners::all(14.0);
 /// Small badge corner radius.
 pub const R_BADGE: Corners = Corners::all(6.0);
 /// Small dot corner radius.
