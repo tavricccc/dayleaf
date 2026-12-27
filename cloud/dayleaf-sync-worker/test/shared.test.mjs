@@ -15,6 +15,7 @@ import {
   thoughtsPath,
   timeIn,
   todayIn,
+  pickerDays,
   weekday,
 } from "../public/js/days.mjs";
 import {
@@ -26,6 +27,21 @@ import {
   setDone,
   taskSource,
 } from "../public/js/tasks.mjs";
+
+test("the date picker covers complete weeks across months, years and leap days", () => {
+  const week = pickerDays("2026-12-31");
+  assert.equal(week.length, 7);
+  assert.equal(week[0], "2026-12-27");
+  assert.equal(week.at(-1), "2027-01-02");
+  for (const [month, rows] of [["2026-02", 4], ["2024-02", 5], ["2026-08", 6]]) {
+    const days = pickerDays("2026-12-31", month);
+    assert.equal(days.length, rows * 7);
+    assert.equal(weekday(days[0]), 0);
+    assert.equal(weekday(days.at(-1)), 6);
+    assert.ok(days.includes(month + "-01"));
+    if (month === "2024-02") assert.ok(days.includes("2024-02-29"));
+  }
+});
 
 test("days.mjs validates stamps, computes dates, and parses paths", () => {
   assert.equal(isStamp("2026-12-21"), true);

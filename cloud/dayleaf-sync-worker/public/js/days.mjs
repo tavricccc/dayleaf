@@ -113,6 +113,17 @@ export function weekday(stamp) {
   return (((toEpochDays(parsed) + 4) % 7) + 7) % 7;
 }
 
+/** A complete Sunday-first week, or all weeks touched by the requested month. */
+export function pickerDays(day, month = null) {
+  const anchor = month ? month + "-01" : day;
+  const start = addDays(anchor, -weekday(anchor));
+  const dates = [];
+  do {
+    dates.push(addDays(start, dates.length));
+  } while (dates.length % 7 || (month && addDays(start, dates.length).startsWith(month)));
+  return dates;
+}
+
 /** Workspace path for a day's diary note. */
 export function diaryPath(stamp) {
   return `${DIARY_FOLDER}/${stamp}.md`;

@@ -2,7 +2,7 @@
 import { createEditor } from "./editor.js";
 import { ask, checkbox, h, icon, menu, notice, rollNumber } from "./ui.js";
 import * as store from "./store.js";
-import { addDays, dayOf, diaryPath, isStamp, parseThoughts, removeThought, replaceThought, thoughtsPath, todayIn, weekday } from "./days.mjs";
+import { addDays, dayOf, diaryPath, isStamp, parseThoughts, removeThought, replaceThought, thoughtsPath, todayIn, pickerDays } from "./days.mjs";
 import { INBOX, appendTask, removeTask, replaceTask, setDone, taskSource } from "./tasks.mjs";
 import { dateName, dayName, readTask, weekdayName } from "./words.mjs";
 
@@ -146,8 +146,6 @@ function taskRow(task, { today = todayIn(), hideDay } = {}) {
 }
 
 const byDay = (a, b) => (a.day ?? "9").localeCompare(b.day ?? "9");
-const charsOf = (day) => (store.textOf(diaryPath(day)) ?? "").trim().length
-  + parseThoughts(store.textOf(thoughtsPath(day)) ?? "").reduce((sum, t) => sum + t.text.length, 0);
 
 // ---------- Today
 
@@ -155,73 +153,59 @@ export function today([wanted]) {
   const now = todayIn();
   const day = isStamp(wanted ?? "") ? wanted : now;
   const path = diaryPath(day);
-  const year = Number(day.slice(0, 4));
-  const month = Number(day.slice(5, 7));
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const currentNum = Number(day.slice(8));
-  const monthStamp = (n) => `${day.slice(0, 7)}-${String(n).padStart(2, "0")}`;
-
-  const rhythm = h("div.rhythm", {
-    role: "slider",
-    tabindex: "0",
-    "aria-label": "這個月每天寫了多少",
-    "aria-valuemin": "1",
-    "aria-valuemax": String(daysInMonth),
-    "aria-valuenow": String(currentNum),
-  });
-  const aside = h("div.scroll");
   const holder = h("div.editor");
+  const thoughts = h("section.jottings", { "aria-label": "隨手記" });
+  const picker = h("div.day-picker");
+  const grid = h("div.day-grid");
+  let month = null;
+  const toggle = h("button.day-period", { onclick: () => {
+    month = month ? null : day.slice(0, 7);
+    drawPicker();
+  } });
+  const previous = h("button.round", { onclick: () => turn(-1) }, icon("back"));
+  const next = h("button.round", { onclick: () => turn(1) }, icon("forward"));
+  const back = h("button.today-link", { onclick: () => select(now) }, "今天");
+  picker.append(h("div.day-tools", toggle, h("div.head-acts", back, previous, next, ...phoneActs())), grid);
+  swipe(grid, turn);
 
-  function drawRhythm() {
-    const due = new Set(store.tasks().filter((t) => !t.done && t.day).map((t) => t.day));
-    rhythm.setAttribute("aria-valuenow", String(currentNum));
-    rhythm.replaceChildren(
-      ...Array.from({ length: daysInMonth }, (_, i) => {
-        const n = i + 1;
-        const stamp = monthStamp(n);
-        const chars = charsOf(stamp);
-        const height = chars > 0 ? Math.round(5 + 33 * Math.sqrt(Math.min(chars, 800) / 800)) : 2;
-        const classes = [chars > 0 ? "w" : "e"];
-        if (stamp === day) classes.push("now");
-        if (due.has(stamp)) classes.push("t");
-        return h("i", { class: classes.join(" "), style: { "--h": `${height}px` } });
-      }),
-    );
+  function select(date) {
+    if (date !== day) location.hash = toDay(date);
+    else {
+      month = null;
+      drawPicker();
+      toggle.focus();
+    }
   }
 
-  let dragging = false;
-  const pickFromPointer = (clientX) => {
-    const rect = rhythm.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
-    const n = Math.min(daysInMonth, Math.max(1, Math.round(ratio * (daysInMonth - 1)) + 1));
-    const target = monthStamp(n);
-    if (target !== day) location.hash = toDay(target);
-  };
-  rhythm.addEventListener("pointerdown", (event) => {
-    dragging = true;
-    rhythm.setPointerCapture(event.pointerId);
-    pickFromPointer(event.clientX);
-  });
-  rhythm.addEventListener("pointermove", (event) => dragging && pickFromPointer(event.clientX));
-  rhythm.addEventListener("pointerup", () => (dragging = false));
-  rhythm.addEventListener("pointercancel", () => (dragging = false));
-  rhythm.addEventListener("keydown", (event) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    location.hash = toDay(addDays(day, step));
-  });
+  function turn(step) {
+    if (!month) return select(addDays(day, step * 7));
+    month = addDays(month + "-01", step < 0 ? -1 : 31).slice(0, 7);
+    drawPicker();
+  }
 
-  function drawAside() {
-    const tasks = store.tasks();
-    const due = tasks.filter((task) => task.day === day || (day === now && !task.done && task.day && task.day < now))
-      .sort((a, b) => a.done - b.done || byDay(a, b));
-    const thoughts = parseThoughts(store.textOf(thoughtsPath(day)) ?? "");
-    const at = aside.scrollTop;
-    aside.replaceChildren(
-      h("section.group", due.length ? due.map((task) => taskRow(task, { today: now, hideDay: day })) : h("p.none", day < now ? "這天沒有待辦" : "沒有要做的事")),
-      thoughts.length > 0 && h("section.group", thoughts.map(thoughtRow)));
-    aside.scrollTop = at;
+  function drawPicker() {
+    const shown = month ?? day.slice(0, 7);
+    const label = shown.slice(0, 4) + " 年 " + Number(shown.slice(5)) + " 月";
+    toggle.replaceChildren(label, icon("down"));
+    toggle.setAttribute("aria-expanded", String(!!month));
+    previous.setAttribute("aria-label", month ? "上個月" : "上一週");
+    next.setAttribute("aria-label", month ? "下個月" : "下一週");
+    back.hidden = day === now && shown === now.slice(0, 7);
+    grid.replaceChildren(
+      ...Array.from("日一二三四五六", (name) => h("small", name)),
+      ...pickerDays(day, month).map((date) => {
+        const written = store.textOf(diaryPath(date))?.trim() || store.textOf(thoughtsPath(date))?.trim();
+        return h("button", {
+          "aria-label": dateName(date, now) + " " + weekdayName(date) + (written ? "，寫過" : ""),
+          "aria-current": date === day && "date",
+          class: [month && !date.startsWith(month) && "outside", date === now && "now", written && "written"].filter(Boolean).join(" "),
+          onclick: () => select(date),
+        }, Number(date.slice(8)));
+      }));
+  }
+
+  function drawThoughts() {
+    thoughts.replaceChildren(...parseThoughts(store.textOf(thoughtsPath(day)) ?? "").map(thoughtRow));
   }
 
   function thoughtRow(thought) {
@@ -245,43 +229,28 @@ export function today([wanted]) {
     return h("div.thought", h("time", thought.time ?? ""), h("p", linked(thought.text)), more);
   }
 
-  drawRhythm();
-  drawAside();
-  const editor = noteEditor(holder, path, { hint: day > now ? "先為這天寫點什麼" : "今天過得怎麼樣？" });
-  const diary = h("div.diary.scroll", { onclick: (event) => event.target.matches(".diary, .editor") && editor.focusEnd() }, holder);
-  const body = h("div.today");
-  const small = matchMedia("(max-width: 760px)");
-  const place = () => {
-    body.replaceChildren();
-    if (small.matches) body.append(h("div.scroll.today-scroll.page-scroll", h("div.diary", holder), h("div.aside", aside)));
-    else body.append(diary, h("div.aside", aside)), diary.prepend(holder);
-  };
-  place();
-  small.addEventListener("change", place);
-
-  const numEl = h("a.head-num", { href: `#/calendar/${day.slice(0, 7)}`, "aria-label": "打開日曆" });
-  rollNumber(numEl, "today", currentNum, day);
-  const el = h("section.page",
-    h("header.head",
-      numEl,
-      h("div.head-side", h("p", `${month}月`), h("p.soft", weekdayName(day))),
-      h("div.head-acts",
-        day !== now && h("a.today-link", { href: "#/today" }, "今天"),
-        ...phoneActs())),
-    rhythm, body);
+  drawPicker();
+  drawThoughts();
+  const editor = noteEditor(holder, path, { hint: day === now ? "今天過得怎麼樣？" : "寫點什麼⋯" });
+  const diary = h("div.diary.scroll.page-scroll", {
+    onclick: (event) => event.target.matches(".diary, .editor") && editor.focusEnd(),
+  }, thoughts, holder);
+  const el = h("section.page.day-page", picker, diary);
   return {
     el, title: dayName(day, now),
     update(paths) {
       if (paths.has(path)) editor.replace(store.textOf(path) ?? "");
-      drawRhythm();
-      if (!aside.contains(document.activeElement) || !document.activeElement.matches("input")) drawAside();
+      drawPicker();
+      if (paths.has(thoughtsPath(day))) drawThoughts();
     },
     key(event) {
+      if (event.key === "Escape" && month) return select(day);
+      if (event.target.closest("button, a") && event.key === "Enter") return;
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       if (step) location.hash = toDay(addDays(day, step));
       else if (event.key === "Enter") (event.preventDefault(), editor.focusEnd());
     },
-    leave: () => (small.removeEventListener("change", place), store.flush(), editor.destroy()),
+    leave: () => (store.flush(), editor.destroy()),
   };
 }
 
@@ -305,74 +274,6 @@ function swipe(el, go) {
     el.style.translate = "";
     if (Math.abs(moved) > 50) go(moved < 0 ? 1 : -1);
   });
-}
-
-// ---------- Calendar
-
-export function calendar([wanted]) {
-  const now = todayIn();
-  const month = /^\d{4}-\d{2}$/.test(wanted ?? "") ? wanted : now.slice(0, 7);
-  const small = matchMedia("(max-width: 760px)");
-  let chosen = month === now.slice(0, 7) ? now : `${month}-01`;
-  const grid = h("div.month");
-  const below = h("div.cal-summary.scroll.page-scroll.only-phone");
-  const shift = (by) => {
-    const [year, m] = month.split("-").map(Number);
-    const at = year * 12 + m - 1 + by;
-    return `#/calendar/${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}`;
-  };
-  function draw() {
-    const first = addDays(`${month}-01`, -weekday(`${month}-01`));
-    const tasks = store.tasks().filter((task) => task.day);
-    const weeks = addDays(first, 35).slice(0, 7) === month ? 6 : addDays(first, 28).slice(0, 7) === month ? 5 : 4;
-    grid.replaceChildren(..."日一二三四五六".split("").map((name) => h("small", name)),
-      ...Array.from({ length: weeks * 7 }, (_, i) => {
-        const day = addDays(first, i);
-        const chars = charsOf(day);
-        const barW = chars > 0 ? Math.round(5 + 19 * Math.sqrt(Math.min(chars, 800) / 800)) : 0;
-        const text = plain(store.textOf(diaryPath(day)) ?? "") || plain(parseThoughts(store.textOf(thoughtsPath(day)) ?? "").map((t) => t.text).join("，"));
-        const own = tasks.filter((task) => task.day === day);
-        return h("button.cell", {
-          "aria-label": `${dateName(day, now)} ${weekdayName(day)}`,
-          "aria-current": small.matches && day === chosen && "date",
-          class: `${day.slice(0, 7) === month ? "" : "is-other"} ${day === now ? "is-today" : ""} ${own.some((t) => !t.done) ? "has-tasks" : ""}`,
-          onclick: () => {
-            if (!small.matches || day === chosen) return (location.hash = toDay(day));
-            chosen = day;
-            draw();
-          },
-        },
-        h("b", String(Number(day.slice(8)))),
-        text && h("p", text),
-        own.slice(0, 2).map((task) => h("span.cal-task", { class: task.done && "is-done" }, task.body)),
-        barW > 0 && h("s.cal-bar", { style: { width: `${barW}px` } }));
-      }));
-    const own = tasks.filter((task) => task.day === chosen);
-    const text = store.textOf(diaryPath(chosen))?.trim();
-    below.replaceChildren(
-      h("a", { href: toDay(chosen), style: { color: "inherit", "text-decoration": "none" } },
-        h("p", plain(text ?? "") || "還沒寫日記")),
-      ...own.map((task) => taskRow(task, { today: now, hideDay: chosen })));
-  }
-  draw();
-  const [year, m] = month.split("-");
-  const numEl = h("span.head-num");
-  rollNumber(numEl, "calendar", Number(m), month);
-  const el = h("section.page",
-    h("header.head",
-      numEl,
-      h("div.head-side", h("p", "月"), h("p.soft", year)),
-      h("div.head-acts",
-        month !== now.slice(0, 7) && h("a.today-link", { href: "#/calendar" }, "今天"),
-        h("a.round", { href: shift(-1), "aria-label": "上個月" }, icon("back")),
-        h("a.round", { href: shift(1), "aria-label": "下個月" }, icon("forward")))),
-    grid, below);
-  swipe(grid, (step) => (location.hash = shift(step)));
-  small.addEventListener("change", draw);
-  return {
-    el, title: "日曆", update: draw, leave: () => small.removeEventListener("change", draw),
-    key: (event) => ({ ArrowLeft: () => (location.hash = shift(-1)), ArrowRight: () => (location.hash = shift(1)) })[event.key]?.(),
-  };
 }
 
 /** The words of a text without its marks. */
@@ -476,7 +377,7 @@ export function library(parts) {
 
   function draw() {
     const inside = folder ? `${folder}/` : "";
-    const all = store.all().filter(({ path }) => path.startsWith(inside) && isNote(path) && (folder || (path !== INBOX && !dayOf(path))));
+    const all = store.all().filter(({ path }) => path.startsWith(inside) && isNote(path) && (folder || path !== INBOX));
     rollNumber(numEl, `notes/${folder}`, all.length);
     const folders = new Map();
     for (const note of all) {
@@ -487,16 +388,21 @@ export function library(parts) {
         folders.get(key).push(note);
       }
     }
-    const own = all.filter(({ path }) => !path.slice(inside.length).includes("/")).sort((a, b) => b.modified - a.modified);
+    const own = all.filter(({ path }) => !path.slice(inside.length).includes("/"));
+    const order = (note) => {
+      const date = dayOf(note.path)?.day;
+      return date ? Date.parse(date) / 1000 : note.modified;
+    };
+    own.sort((a, b) => order(b) - order(a));
     const items = [
       ...[...folders].sort(([a], [b]) => a.localeCompare(b, "zh-Hant")).map(([name, notes]) => folderCard(name, inside, notes)),
       ...own.map((note) => {
         const { path, modified } = note;
         const snippet = opening(note, 1200);
-        return h("a.card-item", { href: dayOf(path)?.part === "diary" ? toDay(dayOf(path).day) : toNote(path) },
+        return h("a.card-item", { href: toNote(path) },
           h("div.note-sheet", h("p", snippet)),
           h("b", store.nameOf(path)),
-          h("small.num", ago(modified)));
+          h("small.num", dayOf(path)?.day ?? ago(modified)));
       }),
     ];
     body.replaceChildren(items.length ? h("div.cards", items) : h("p.none", "這裡還沒有筆記"));
@@ -524,6 +430,7 @@ export function note(parts) {
   const outline = h("nav.outline", { "aria-label": "大綱" });
   const name = h("input.name", {
     value: store.nameOf(path),
+    readOnly: !!dayOf(path),
     "aria-label": "名稱",
     spellcheck: false,
     onchange: () => rename(name.value.trim()),

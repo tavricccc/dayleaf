@@ -9,7 +9,6 @@ import * as pages from "./pages.js";
 const app = document.querySelector("[data-app]");
 const PLACES = [
   ["today", "今天", "leaf"],
-  ["calendar", "日曆", "calendar"],
   ["tasks", "待辦", "tasks"],
   ["notes", "筆記", "notes"],
 ];
@@ -227,14 +226,14 @@ function openAdd(defaultKind) {
 
 function show() {
   const route = parts();
-  if (!route[0]) return location.replace("#/today");
+  if (!route[0] || route[0] === "calendar") return location.replace("#/today");
   const key = location.hash;
   if (page && key !== shown) {
     places.set(shown, page.el.querySelector(".scroll")?.scrollTop ?? 0);
     page.leave?.();
   }
   shown = key;
-  const make = pages[{ today: "today", day: "today", calendar: "calendar", tasks: "tasks", notes: "library", note: "note", search: "search", settings: "settings" }[route[0]] ?? "today"];
+  const make = pages[{ today: "today", day: "today", tasks: "tasks", notes: "library", note: "note", search: "search", settings: "settings" }[route[0]] ?? "today"];
   page = make(route.slice(1));
   sheet.replaceChildren(page.el);
   const scroller = page.el.querySelector(".scroll");
@@ -258,7 +257,7 @@ addEventListener("keydown", (event) => {
   if (mod && !event.shiftKey && !event.altKey) {
     const key = event.key.toLowerCase();
     if (key === "k" || key === "p") location.hash = "#/search";
-    else if (["1", "2", "3", "4"].includes(key)) location.hash = `#/${PLACES[key - 1][0]}`;
+    else if (/^[1-9]$/.test(key) && PLACES[key - 1]) location.hash = `#/${PLACES[key - 1][0]}`;
     else if (key === "s") store.flush();
     else return;
     event.preventDefault();
