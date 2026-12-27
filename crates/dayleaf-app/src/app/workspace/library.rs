@@ -44,15 +44,15 @@ pub(crate) enum LibraryTarget {
     Card(usize),
 }
 
-/// Height of a note card and of a folder chip, and the space between two of them.
-const CARD_H: f32 = 172.0;
-const CARD_MIN_W: f32 = 210.0;
+/// Space between two cards, and height reserved below a card's sheet for its label.
+const CARD_MIN_W: f32 = 170.0;
+const CARD_MAX_W: f32 = 220.0;
 const CARD_GAP: f32 = 14.0;
-const CHIP_H: f32 = 40.0;
-const CHIP_GAP: f32 = 8.0;
+const LABEL_H: f32 = 44.0;
+const SHEET_ASPECT: f32 = 1.12;
 
-/// Where the folders and the notes of a page are: the folders as chips in rows, the notes as
-/// cards below them. Drawing, scrolling and dragging share it.
+/// Where the folders and the notes of a page are: all share the same card grid,
+/// folders first. Drawing, scrolling and dragging share it.
 pub(crate) struct Grid {
     pub(crate) body: Rect,
     /// The place of each card before scrolling, in the order of the cards.
@@ -62,17 +62,16 @@ pub(crate) struct Grid {
 
 impl Grid {
     pub(crate) fn new(area: Rect, cards: &[Card]) -> Self {
-        let chips = |card: &Card| card.is_folder().then_some(card.chip_w);
-        Self::place(area, cards.iter().map(chips))
+        Self::place(area, cards.len())
     }
 
     /// Lay out a page with only `count` notes.
     pub(crate) fn of_notes(area: Rect, count: usize) -> Self {
-        Self::place(area, (0..count).map(|_| None))
+        Self::place(area, count)
     }
 
-    /// Lay out chips as wide as given, and a card for each `None`.
-    fn place(area: Rect, items: impl Iterator<Item = Option<f32>>) -> Self {
+    /// Lay out `count` cards (folders and notes alike) in a uniform grid.
+    fn place(area: Rect, count: usize) -> Self {
         use crate::layout::page::{HEAD_H, margin};
         let inset = margin(area).min(area.w * 0.25);
         let body = Rect::new(
@@ -84,30 +83,20 @@ impl Grid {
         let cols = ((body.w + CARD_GAP) / (CARD_MIN_W + CARD_GAP))
             .floor()
             .max(1.0);
-        let width = ((body.w - CARD_GAP * (cols - 1.0)) / cols).floor();
+        let width = ((body.w - CARD_GAP * (cols - 1.0)) / cols)
+            .floor()
+            .min(CARD_MAX_W);
+        let card_h = (width / SHEET_ASPECT).round() + LABEL_H;
         let cols = cols as usize;
 
-        let items: Vec<Option<f32>> = items.collect();
-        let (mut x, mut y) = (0.0, 6.0);
-        let mut places = vec![Rect::default(); items.len()];
-        for (place, w) in places.iter_mut().zip(&items) {
-            let Some(w) = w.map(|w| w.clamp(1.0, body.w)) else {
-                continue;
-            };
-            if x > 0.0 && x + w > body.w {
-                (x, y) = (0.0, y + CHIP_H + CHIP_GAP);
-            }
-            *place = Rect::new(body.x + x, body.y + y, w, CHIP_H);
-            x += w + CHIP_GAP;
-        }
-        let top = if x > 0.0 { y + CHIP_H + 22.0 } else { y };
-        let mut bottom = if x > 0.0 { y + CHIP_H } else { 0.0 };
-        let notes = (places.iter_mut().zip(&items)).filter(|(_, w)| w.is_none());
-        for (n, (place, _)) in notes.enumerate() {
-            let y = top + (n / cols) as f32 * (CARD_H + CARD_GAP);
+        let top = 6.0;
+        let mut bottom = 0.0;
+        let mut places = Vec::with_capacity(count);
+        for n in 0..count {
+            let y = top + (n / cols) as f32 * (card_h + CARD_GAP);
             let x = (n % cols) as f32 * (width + CARD_GAP);
-            *place = Rect::new(body.x + x, body.y + y, width, CARD_H);
-            bottom = y + CARD_H;
+            places.push(Rect::new(body.x + x, body.y + y, width, card_h));
+            bottom = y + card_h;
         }
         Self {
             body,
