@@ -9,7 +9,7 @@ enum Hue: Int, CaseIterable, Identifiable, Decodable {
 
     var ui: UIColor {
         switch self {
-        case .leaf: UIColor(hex: 0x4F8A63)
+        case .leaf: UIColor(hex: 0x3F7A56)
         case .blue: UIColor(hex: 0x2B7FFE)
         case .cyan: UIColor(hex: 0x0091B8)
         case .teal: UIColor(hex: 0x009589)
@@ -55,16 +55,16 @@ struct Accent: Equatable {
     let text: UIColor
 
     private init(_ hue: Hue, dark: Bool) {
-        let ground = UIColor(hex: dark ? 0x000000 : 0xFFFFFF)
-        onFill = dark ? UIColor(hex: 0x0D0E0D) : .white
-        if hue == .leaf {
-            fill = UIColor(hex: dark ? 0x9ED3B2 : 0x3F7A56)
-            soft = UIColor(hex: dark ? 0x4C6A58 : 0xA9C4B3)
+        let paper = UIColor(hex: dark ? 0x0D0E0D : 0xFFFFFF)
+        onFill = paper
+        if dark {
+            fill = hue == .leaf ? UIColor(hex: 0x9ED3B2) : hue.ui.mixed(with: .white, share: 0.64)
+            soft = hue.ui.mixed(with: paper, share: 0.26)
             text = fill
         } else {
-            soft = hue.ui.mixed(with: ground, share: dark ? 0.42 : 0.34)
-            fill = hue.ui.mixed(with: dark ? .white : .black, from: dark ? 0.72 : 0.86, until: 4.5, against: ground)
-            text = fill
+            fill = hue.ui
+            soft = hue.ui.mixed(with: paper, share: 0.15)
+            text = hue.ui
         }
     }
 
