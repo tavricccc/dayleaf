@@ -46,7 +46,9 @@ class FlowTestCase: XCTestCase {
     /// Taps the diary where nothing is written yet, below the week.
     func tapDiary() {
         let week = part("week").frame
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: week.midX * 0.8, dy: week.maxY + 60)).tap()
+        let thoughts = part("dayPanel")
+        let top = thoughts.exists ? thoughts.frame.maxY : week.maxY
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: week.midX * 0.8, dy: top + 36)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         settle()
         XCTAssertTrue(app.buttons["收起鍵盤"].isHittable, "the tools stand on the keyboard")

@@ -10,22 +10,27 @@ struct WeekStrip: View {
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
     /// The weeks are counted from that of this day.
-    private let origin: Date
+    @State private var origin: Date
     @State private var week: Int?
 
     private static let reach = -520...104
 
     init(day: Date, isWide: Bool) {
-        (self.day, self.isWide, origin) = (day, isWide, Self.origin)
-        _week = State(initialValue: Self.offset(of: day))
+        self.day = day
+        self.isWide = isWide
+        _origin = State(initialValue: day)
+        _week = State(initialValue: 0)
     }
 
-    /// Stays the same while the app runs, so that no week changes its number.
-    private static let origin = Day.start(of: .now)
-
-    private static func offset(of day: Date) -> Int {
-        guard let first = Day.week(of: origin).first, let start = Day.week(of: day).first else { return 0 }
-        return min(max(Day.days(from: first, to: start) / 7, reach.lowerBound), reach.upperBound)
+    private func follow(_ date: Date) {
+        guard let first = Day.week(of: origin).first, let start = Day.week(of: date).first else { return }
+        let offset = Day.days(from: first, to: start) / 7
+        if Self.reach.contains(offset) {
+            withAnimation(.glide) { week = offset }
+        } else {
+            origin = date
+            week = 0
+        }
     }
 
     var body: some View {
@@ -55,7 +60,7 @@ struct WeekStrip: View {
         .frame(height: Self.height)
         .padding(.bottom, 8)
         .background { theme.editorBg.color }
-        .onChange(of: day) { withAnimation(.glide) { week = Self.offset(of: day) } }
+        .onChange(of: day) { follow(day) }
         .sensoryFeedback(.selection, trigger: day)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("week")

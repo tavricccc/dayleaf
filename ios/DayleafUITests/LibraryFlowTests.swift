@@ -87,6 +87,17 @@ final class LibraryFlowTests: FlowTestCase {
         let folders = app.descendants(matching: .any).matching(identifier: "folders").firstMatch
         XCTAssertTrue(folders.buttons["小說"].waitForExistence(timeout: 20))
         XCTAssertTrue(folders.buttons["日記"].exists)
+        folders.buttons["日記"].tap()
+        let dates = app.buttons.matching(NSPredicate(format: "label CONTAINS '月' AND label CONTAINS '日 星期'"))
+        let date = dates.firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        let title = date.label
+        date.tap()
+        XCTAssertTrue(app.textViews["editor"].waitForExistence(timeout: 5))
+        XCTAssertFalse(part("week").exists)
+        back()
+        XCTAssertTrue(app.buttons[title].firstMatch.waitForExistence(timeout: 5))
+        back()
         app.buttons["會議記錄"].firstMatch.press(forDuration: 1)
         app.buttons["移到⋯"].tap()
         settle()
