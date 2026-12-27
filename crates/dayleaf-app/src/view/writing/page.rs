@@ -43,15 +43,16 @@ pub(crate) fn draw_hero_header_with_color(
     let x = area.x + margin(area);
     let num_size = if area.w < NARROW { 60.0 } else { 76.0 };
     let num_baseline = area.y + num_size * 0.78;
-    let end = frame.text(
-        FontKind::Ui,
-        num_size,
-        x - 4.0,
-        num_baseline,
-        number,
-        p.text,
-        area,
-    );
+    let tracking = -0.045 * num_size;
+    let mut end = x - 4.0;
+    let mut buf = [0u8; 4];
+    for (i, ch) in number.chars().enumerate() {
+        if i > 0 {
+            end += tracking;
+        }
+        let s = ch.encode_utf8(&mut buf);
+        end = frame.text(FontKind::Display, num_size, end, num_baseline, s, p.text, area);
+    }
     let side_x = end + 12.0;
     let line_size = if area.w < NARROW { 15.0 } else { 16.0 };
     let end1 = frame.text(

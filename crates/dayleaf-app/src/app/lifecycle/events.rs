@@ -175,6 +175,7 @@ impl ApplicationHandler<UserEvent> for App {
                     ui: &ui,
                     body: &body,
                     heading: &heading,
+                    display: &crate::app::settings::note_font::resolve_display_font_specs(),
                     body_cjk: &body_cjk,
                     heading_cjk: &heading_cjk,
                     mono_cjk: &mono_cjk,

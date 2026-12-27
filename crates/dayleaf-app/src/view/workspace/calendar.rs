@@ -153,7 +153,7 @@ fn draw_day(
     let number_w = if day == today {
         bold_text(frame, TEXT, x, baseline, &number, accent.text, cell) - x
     } else {
-        frame.text(FontKind::Ui, TEXT, x, baseline, &number, p.text, cell) - x
+        frame.text(FontKind::Display, TEXT, x, baseline, &number, p.text, cell) - x
     };
 
     // Thin 2px line below the number indicating written volume.
@@ -231,13 +231,13 @@ fn draw_small_day(
     let w = if shown {
         frame.measure_faux(FontKind::Ui, BOLD, TEXT, &number)
     } else {
-        frame.measure(FontKind::Ui, TEXT, &number)
+        frame.measure(FontKind::Display, TEXT, &number)
     };
     if shown {
         bold_text(frame, TEXT, cx - w * 0.5, cy + 5.4, &number, ink, cell);
     } else {
         frame.text(
-            FontKind::Ui,
+            FontKind::Display,
             TEXT,
             cx - w * 0.5,
             cy + 5.4,

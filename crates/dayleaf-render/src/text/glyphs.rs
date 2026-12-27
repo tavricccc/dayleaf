@@ -754,7 +754,7 @@ impl GlyphCache {
     ) -> f32 {
         if !matches!(
             kind,
-            FontKind::Ui | FontKind::Body | FontKind::Math | FontKind::Heading
+            FontKind::Ui | FontKind::Body | FontKind::Math | FontKind::Heading | FontKind::Display
         ) {
             return 0.0;
         }

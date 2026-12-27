@@ -66,6 +66,14 @@ pub(crate) fn typst_fonts() -> Vec<PathBuf> {
     FILES.into_iter().filter_map(bundled_font).collect()
 }
 
+/// Resolve the bundled light display font used for hero numerals and calendar day numbers.
+pub(crate) fn resolve_display_font_specs() -> Vec<FontSpec> {
+    if let Some(path) = bundled_font("SweiInter-Light.ttf") {
+        return vec![FontSpec::Path(path)];
+    }
+    Vec::new()
+}
+
 /// Resolve `config.markdown_note_font` into renderer `FontSpec`s for body & heading text.
 ///
 /// Passing the regular face lets `dayleaf-render`'s `Face::open_bold` find the bold face of the
