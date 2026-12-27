@@ -239,7 +239,7 @@ pub static DAYLEAF_SHEET_NIGHT: Palette = {
         text_dim: PAPER_NIGHT_TOKENS.text_dim,
         accent: hex(0xB4CDBB),
         accent_fill: hex(0x72A180),
-        selection: hex(0x1E2A22),
+        selection: hex(0x1E2A21),
         gutter: [PAPER_NIGHT_TOKENS.text_dim, PAPER_NIGHT_TOKENS.text_muted],
         error: PAPER_NIGHT_TOKENS.error,
         warning: PAPER_NIGHT_TOKENS.late,
