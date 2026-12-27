@@ -71,7 +71,6 @@ pub(in crate::view) fn kind_shade(p: &Palette, kind: HunkKind) -> DiffShade {
 pub(super) enum PaneView {
     Drawn,
     Library,
-    Calendar,
     Tasks,
     Start,
     Diff(usize),
@@ -91,10 +90,6 @@ pub(super) fn draw_editor(app: &mut App, frame: &mut Frame<'_>) -> PaneView {
     app.preview.pdf.strip = Rect::default();
     app.hits.placeholder.clear();
 
-    if app.calendar_shown() {
-        app.preview.picture_cache = None;
-        return PaneView::Calendar;
-    }
     if app.tasks_shown() {
         app.preview.picture_cache = None;
         return PaneView::Tasks;

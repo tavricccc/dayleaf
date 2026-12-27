@@ -1,4 +1,4 @@
-//! Writing-mode areas (Today / Calendar / Tasks / Notes), quick capture, daily page state,
+//! Writing-mode areas (Today / Tasks / Notes), quick capture, daily page state,
 //! and workspace-wide todo/thought indexing.
 
 #![allow(
@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use dayleaf_i18n::t;
 use dayleaf_markdown::daily::{
-    DateKey, DayPart, TextFormat, Thought, append_blocks, day_path, day_place, remove_thought,
+    DateKey, DayPart, TextFormat, Thought, append_blocks, day_path, diary_date, remove_thought,
     replace_thought,
 };
 use dayleaf_markdown::todos::{
@@ -32,14 +32,12 @@ use crate::icons::UiIcon;
 use crate::view::writing::day_picker::SimpleDate;
 use crate::view::writing::notice::{NoticeHit, WritingNotice};
 
-/// The four places of the writing window, in the side column or in the tabs of a narrow window.
+/// The three places of the writing window, in the side column or in the tabs of a narrow window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum WritingArea {
-    /// A day: its diary on the paper, its tasks and thoughts beside it.
+    /// A day: its diary on the paper, its thoughts above it.
     #[default]
     Today,
-    /// A month of days.
-    Calendar,
     /// Every task.
     Tasks,
     /// Folders and notes.
@@ -47,12 +45,11 @@ pub(crate) enum WritingArea {
 }
 
 impl WritingArea {
-    pub(crate) const ALL: [Self; 4] = [Self::Today, Self::Calendar, Self::Tasks, Self::Notes];
+    pub(crate) const ALL: [Self; 3] = [Self::Today, Self::Tasks, Self::Notes];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Today => t!("writing-area-today"),
-            Self::Calendar => t!("writing-area-calendar"),
             Self::Tasks => t!("writing-area-tasks"),
             Self::Notes => t!("writing-area-notes"),
         }
@@ -61,7 +58,6 @@ impl WritingArea {
     pub(crate) const fn icon(self) -> UiIcon {
         match self {
             Self::Today => UiIcon::Leaf,
-            Self::Calendar => UiIcon::Calendar,
             Self::Tasks => UiIcon::SquareCheck,
             Self::Notes => UiIcon::FileText,
         }
@@ -247,45 +243,6 @@ impl TodoHits {
     }
 }
 
-/// The month on screen and what can be pressed on it.
-#[derive(Debug, Clone, Default)]
-pub(crate) struct CalendarState {
-    /// Months from the current one.
-    pub month: i32,
-    /// The day whose diary and tasks are below the month in a narrow window.
-    pub chosen: Option<DateKey>,
-    pub hits: CalendarHits,
-}
-
-impl CalendarState {
-    /// First day of the month on screen.
-    pub(crate) fn first_day(&self, today: DateKey) -> DateKey {
-        let months = today.year * 12 + today.month as i32 - 1 + self.month;
-        DateKey::new(months.div_euclid(12), months.rem_euclid(12) as u32 + 1, 1)
-            .unwrap_or_else(|| today.start_of_month())
-    }
-}
-
-#[derive(Debug, Clone, Default)]
-pub(crate) struct CalendarHits {
-    pub prev: Rect,
-    pub next: Rect,
-    pub back_to_today: Rect,
-    pub days: Vec<(Rect, DateKey)>,
-    /// The chosen day below the month in a narrow window.
-    pub chosen: Rect,
-    pub todos: TodoHits,
-}
-
-impl CalendarHits {
-    pub(crate) fn buttons(&self) -> impl Iterator<Item = Rect> {
-        [self.prev, self.next, self.back_to_today, self.chosen]
-            .into_iter()
-            .chain(self.todos.buttons())
-            .chain(rects(&self.days))
-    }
-}
-
 /// The rectangles of a list of hits.
 pub(crate) fn rects<T>(hits: &[(Rect, T)]) -> impl Iterator<Item = Rect> {
     hits.iter().map(|(rect, _)| *rect)
@@ -321,25 +278,23 @@ impl TasksHits {
     }
 }
 
-/// The day on screen: its week, and the panel with its tasks and thoughts.
+/// The day on screen: its week, and its quick thoughts.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct DayViewState {
-    /// Weeks from the one of the open day.
-    pub week_offset: i64,
+    /// First day of the month being browsed. None shows the selected week.
+    pub month: Option<DateKey>,
     pub panel_scroll: f32,
     pub panel_max_scroll: f32,
-    /// Finished on this visit: a late one stays on today.
-    pub ticked: HashSet<String>,
     pub hits: DayViewHits,
 }
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct DayViewHits {
-    pub prev_week: Rect,
-    pub next_week: Rect,
+    pub toggle: Rect,
+    pub previous: Rect,
+    pub next: Rect,
     pub back_to_today: Rect,
     pub week_days: Vec<(Rect, DateKey)>,
-    pub todos: TodoHits,
     pub thoughts: Vec<(Rect, Thought)>,
     pub links: Vec<(Rect, String)>,
 }
@@ -347,10 +302,9 @@ pub(crate) struct DayViewHits {
 impl DayViewHits {
     /// Everything that can be pressed, what lies on top first.
     pub(crate) fn buttons(&self) -> impl Iterator<Item = Rect> {
-        [self.prev_week, self.next_week, self.back_to_today]
+        [self.toggle, self.previous, self.next, self.back_to_today]
             .into_iter()
             .chain(rects(&self.week_days))
-            .chain(self.todos.buttons())
             .chain(rects(&self.links))
             .chain(rects(&self.thoughts))
     }
@@ -366,13 +320,12 @@ enum WritingPage {
 #[derive(Default)]
 pub(crate) struct WritingState {
     pub area: WritingArea,
-    /// Whether Calendar or Tasks is on screen rather than a note or the library.
+    /// Whether Tasks is on screen rather than a note or the library.
     pub area_active: bool,
     pub index: WritingIndex,
     pub capture: CaptureState,
     /// The todo being edited in its row, on whichever page it is.
     pub editing: Option<(Todo, TextField)>,
-    pub calendar: CalendarState,
     pub tasks: TasksState,
     pub day: DayViewState,
     pub notice: Option<WritingNotice>,
@@ -513,8 +466,10 @@ pub(crate) fn active_note_rel_path(app: &App) -> Option<String> {
 
 /// If the currently active note is a diary day (`日記/YYYY-MM-DD.md`), return its [`DateKey`].
 pub(crate) fn active_diary_day(app: &App) -> Option<DateKey> {
-    let rel = active_note_rel_path(app)?;
-    day_place(&rel).map(|(d, _)| d)
+    if app.writing.area != WritingArea::Today {
+        return None;
+    }
+    diary_date(&active_note_rel_path(app)?)
 }
 
 /// The date of a diary note `日記/YYYY-MM-DD.md`, judged by its folder and file name.
@@ -531,13 +486,8 @@ impl App {
     /// diary notes read as dates (`12月16日`) instead of their file stamps.
     pub(crate) fn document_title(&self, index: usize) -> std::borrow::Cow<'_, str> {
         use std::borrow::Cow;
-        if self.editor.active == Some(index) {
-            if self.calendar_shown() {
-                return Cow::Borrowed(WritingArea::Calendar.title());
-            }
-            if self.tasks_shown() {
-                return Cow::Borrowed(WritingArea::Tasks.title());
-            }
+        if self.editor.active == Some(index) && self.tasks_shown() {
+            return Cow::Borrowed(WritingArea::Tasks.title());
         }
         self.note_title(index)
     }
@@ -557,14 +507,6 @@ impl App {
         }
     }
 
-    /// Whether the Calendar area page is currently visible in the main pane.
-    pub(crate) fn calendar_shown(&self) -> bool {
-        self.writing_workspace()
-            && self.library_root().is_some()
-            && self.writing.area_active
-            && self.writing.area == WritingArea::Calendar
-    }
-
     /// Whether the Tasks area page is currently visible in the main pane.
     pub(crate) fn tasks_shown(&self) -> bool {
         self.writing_workspace()
@@ -573,32 +515,19 @@ impl App {
             && self.writing.area == WritingArea::Tasks
     }
 
-    /// Whether Calendar or Tasks covers the main pane. The document that was open before stays the
+    /// Whether Tasks covers the main pane. The document that was open before stays the
     /// active one behind it, and must not take keys, text or commands meanwhile.
     pub(crate) fn area_page_shown(&self) -> bool {
-        self.calendar_shown() || self.tasks_shown()
+        self.tasks_shown()
     }
 
-    /// Leave Calendar or Tasks for whatever is about to be shown in the main pane.
+    /// Leave Tasks for whatever is about to be shown in the main pane.
     pub(crate) fn leave_area_page(&mut self) {
         if !self.writing.area_active {
             return;
         }
         self.commit_inline_task_edit();
         self.writing.area_active = false;
-    }
-
-    /// The tasks of `day` outside its own diary, where they can be ticked anyway.
-    pub(crate) fn day_todos(&self, day: DateKey, today: DateKey) -> Vec<Todo> {
-        let diary = day_path(day, DayPart::Diary);
-        let mut tasks = dayleaf_markdown::todos::due_on(
-            &self.writing.index.todos,
-            day,
-            &self.writing.day.ticked,
-            today,
-        );
-        tasks.retain(|task| task.note != diary);
-        tasks
     }
 
     /// Refresh the workspace-wide todos/thoughts/diary index synchronously from disk.
@@ -609,6 +538,9 @@ impl App {
         };
         let today = local_today();
         self.writing.index.scan(&root, today);
+        if active_diary_day(self).is_some() {
+            self.relayout();
+        }
         if let Some(tag) = &self.writing.tasks.tag_filter
             && !self.writing.index.tags.contains(tag)
         {
@@ -661,7 +593,7 @@ impl App {
         }
     }
 
-    /// Go to one of the four places.
+    /// Go to one of the three places.
     pub(crate) fn go_writing_area(&mut self, area: WritingArea) {
         self.commit_inline_task_edit();
         self.writing.area = area;
@@ -672,12 +604,6 @@ impl App {
                 if self.library_root().is_some() {
                     self.browse_library();
                 }
-            }
-            WritingArea::Calendar => {
-                self.writing.area_active = true;
-                self.writing.calendar = CalendarState::default();
-                self.refresh_writing_index();
-                self.focus = Focus::Editor;
             }
             WritingArea::Tasks => {
                 self.writing.area_active = true;
@@ -700,9 +626,8 @@ impl App {
         let diary = dayleaf_editor::canonical_path(root).join(day_path(date, DayPart::Diary));
         self.leave_area_page();
         self.writing.area = WritingArea::Today;
-        self.writing.day.week_offset = 0;
+        self.writing.day.month = None;
         self.writing.day.panel_scroll = 0.0;
-        self.writing.day.ticked.clear();
 
         if dayleaf_backend::fs::is_file(&diary) {
             self.open_path(&diary);
@@ -736,6 +661,20 @@ impl App {
                 self.forget_document(id);
             }
         }
+    }
+
+    /// Keep the current document and selection while opening its month.
+    pub(crate) fn toggle_diary_month(&mut self) {
+        if active_diary_day(self).is_none() {
+            self.open_day(local_today(), false);
+        }
+        self.writing.day.month = if self.writing.day.month.is_some() {
+            None
+        } else {
+            active_diary_day(self).map(|d| d.start_of_month())
+        };
+        self.relayout();
+        self.request_redraw();
     }
 
     /// Open today's diary ready to write (`Alt+D` / jump list `--diary`).
@@ -1109,9 +1048,10 @@ mod tests {
         assert!(!diary_path.exists());
         assert!(thought_path.exists());
 
-        // 4. Switch to Calendar and confirm it anchors without panic.
-        app.go_writing_area(WritingArea::Calendar);
-        assert!(app.calendar_shown());
+        app.toggle_diary_month();
+        assert_eq!(app.writing.day.month, Some(today.start_of_month()));
+        app.toggle_diary_month();
+        assert!(app.writing.day.month.is_none());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

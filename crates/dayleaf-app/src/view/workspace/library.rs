@@ -453,9 +453,6 @@ fn draw_head(
 
 /// What the bottom of a note card says: when it was changed, or for a day how far away it is.
 fn card_words(card: &Card, today: DateKey) -> (String, String) {
-    if let CardContent::TodayDiary(day) = card.content {
-        return (day.name_zh_tw(today), day.relative_label_zh_tw(today));
-    }
     if let Some(day) = diary_day_of(&card.path) {
         return (day.name_zh_tw(today), day.relative_label_zh_tw(today));
     }
@@ -705,10 +702,6 @@ impl CardBrush<'_> {
         let inside = Rect::new(x, sheet.y + 14.0, w, (sheet.h - 24.0).max(0.0));
         match (&card.content, picture) {
             (CardContent::Note(lines), _) => self.excerpt(frame, inside, lines, &card.name),
-            (CardContent::TodayDiary(_), _) => {
-                let hint = [PreviewLine::Text(t!("writing-diary-hint").to_owned())];
-                self.excerpt(frame, inside, &hint, &card.name);
-            }
             (CardContent::PendingNote, _) => {
                 for (row, share) in [0.92, 0.84, 0.56].into_iter().enumerate() {
                     let y = inside.y + 7.0 + row as f32 * LINE;

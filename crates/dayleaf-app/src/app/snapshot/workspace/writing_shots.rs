@@ -135,7 +135,7 @@ fn capture_redesign_screenshots() {
         shoot(&mut app, &format!("today-{theme}"));
         show_day(&mut app, -1);
         shoot(&mut app, &format!("past-day-{theme}"));
-        app.go_writing_area(WritingArea::Calendar);
+        app.toggle_diary_month();
         shoot(&mut app, &format!("calendar-{theme}"));
         app.go_writing_area(WritingArea::Tasks);
         shoot(&mut app, &format!("tasks-{theme}"));
@@ -167,7 +167,7 @@ fn capture_redesign_screenshots() {
         app.apply_fonts().unwrap();
         show_day(&mut app, 0);
         shoot(&mut app, &format!("narrow-today-{theme}"));
-        app.go_writing_area(WritingArea::Calendar);
+        app.toggle_diary_month();
         shoot(&mut app, &format!("narrow-calendar-{theme}"));
         app.go_writing_area(WritingArea::Tasks);
         shoot(&mut app, &format!("narrow-tasks-{theme}"));
@@ -429,7 +429,7 @@ fn the_add_panel_opens_with_right_segment_and_handles_keys() {
     app.close_capture();
 
     // Opening from Calendar starts on Thoughts.
-    app.go_writing_area(WritingArea::Calendar);
+    app.toggle_diary_month();
     paint(&mut app);
     app.open_capture(None);
     assert_eq!(app.writing.capture.mode, CaptureMode::Thoughts);
@@ -545,7 +545,7 @@ fn capture_panel_starts_notes_of_their_own() {
     app.close_capture();
 
     // A page of the calendar belongs to no folder, and neither does a day.
-    app.go_writing_area(WritingArea::Calendar);
+    app.toggle_diary_month();
     assert_eq!(app.capture_target_folder(), "");
     app.open_day(local_today(), false);
     assert_eq!(app.capture_target_folder(), "");
@@ -607,8 +607,8 @@ fn day_controls_stay_outside_the_editor_and_take_pointer_input() {
             && header.bottom() <= app.layout.text.y
     );
     let hits = &app.writing.day.hits;
-    assert_eq!(hits.week_days.len(), 31);
-    let buttons = vec![hits.week_days[2].0, hits.todos.boxes[0].0];
+    assert_eq!(hits.week_days.len(), 7);
+    let buttons = [hits.week_days[2].0, hits.toggle, hits.next, hits.previous];
     for r in buttons {
         assert_eq!(
             app.writing_cursor(r.x + 4.0, r.y + 4.0),
@@ -624,12 +624,28 @@ fn day_controls_stay_outside_the_editor_and_take_pointer_input() {
     let text = app.layout.editor;
     assert_eq!(app.writing_cursor(text.x + 60.0, text.y + 60.0), None);
 
-    let (day_button, day) = app.writing.day.hits.week_days[2];
+    let toggle = app.writing.day.hits.toggle;
+    click(&mut app, toggle);
+    let month = local_today().start_of_month();
+    assert_eq!(app.writing.day.month, Some(month));
+    assert_eq!(
+        app.writing.day.hits.week_days.len(),
+        crate::layout::page::picker_rows(Some(month)) as usize * 7
+    );
+    let previous = app.writing.day.hits.previous;
+    click(&mut app, previous);
+    let (day_button, day) = app.writing.day.hits.week_days[10];
+    assert_ne!(day.month, local_today().month);
+    assert_eq!(
+        crate::app::workspace::writing::active_diary_day(&app),
+        Some(local_today())
+    );
     click(&mut app, day_button);
     assert_eq!(
         crate::app::workspace::writing::active_diary_day(&app),
         Some(day)
     );
+    assert_eq!(app.writing.day.hits.week_days.len(), 7);
     let back = app.writing.day.hits.back_to_today;
     click(&mut app, back);
     assert_eq!(
@@ -640,7 +656,7 @@ fn day_controls_stay_outside_the_editor_and_take_pointer_input() {
 }
 
 #[test]
-fn day_shares_tasks_and_wraps_long_thoughts_without_truncation() {
+fn day_places_only_thoughts_above_the_full_width_diary() {
     let root = build_demo_notebook("day-shared-tasks");
     let today = local_today();
     let diary = day_path(today, DayPart::Diary);
@@ -654,16 +670,9 @@ fn day_shares_tasks_and_wraps_long_thoughts_without_truncation() {
     let mut app = new_demo_app(&root, false);
     app.open_day(today, false);
     paint(&mut app);
-    let hits = &app.writing.day.hits;
-    assert!(!hits.todos.rows.is_empty());
-    assert!(hits.todos.rows.iter().all(|(_, todo)| todo.note != diary));
-    let (rect, todo) = hits.todos.boxes[0].clone();
-    click(&mut app, rect);
-    let hits = &app.writing.day.hits;
-    assert!(
-        (hits.todos.rows.iter())
-            .any(|(_, t)| t.note == todo.note && t.text == todo.text && t.done != todo.done)
-    );
+    assert_eq!(app.layout.day_panel.bottom(), app.layout.editor.y);
+    assert_eq!(app.layout.day_header.w, app.layout.editor.w);
+    assert!(app.layout.day_panel.h < app.layout.editor.h * 0.5);
     // Long thoughts wrap and can be scrolled to their end inside the panel.
     let panel = app.layout.day_panel;
     assert!(app.writing.day.panel_max_scroll > 100.0);

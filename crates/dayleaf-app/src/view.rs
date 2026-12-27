@@ -107,7 +107,6 @@ fn draw_pane(app: &mut App, frame: &mut Frame<'_>, front: bool) {
             workspace::day::draw(app, frame);
         }
         editor::PaneView::Library => workspace::library::draw(app, frame),
-        editor::PaneView::Calendar => workspace::calendar::draw(app, frame),
         editor::PaneView::Tasks => workspace::tasks::draw(app, frame),
         editor::PaneView::Start => workspace::start::draw(app, frame),
         editor::PaneView::Diff(index) => diff::draw_diff(app, frame, index),

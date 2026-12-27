@@ -210,8 +210,9 @@ impl App {
         {
             return None;
         }
-        if let Some((_, todo)) =
-            (self.shown_todo_hits().rows.iter()).find(|(r, _)| r.contains(x, y))
+        if self.tasks_shown()
+            && let Some((_, todo)) =
+                (self.writing.tasks.hits.todos.rows.iter()).find(|(r, _)| r.contains(x, y))
         {
             return Some(MenuTarget::WritingTodo(todo.clone()));
         }
@@ -232,10 +233,6 @@ impl App {
                 if r.contains(x, y)
                     && let crate::app::workspace::library::LibraryTarget::Card(index) = *target
                     && let Some(card) = self.library.cards.get(index)
-                    && !matches!(
-                        card.content,
-                        crate::app::workspace::library::CardContent::TodayDiary(_)
-                    )
                 {
                     return Some(MenuTarget::Tree(Some(card.path.clone())));
                 }

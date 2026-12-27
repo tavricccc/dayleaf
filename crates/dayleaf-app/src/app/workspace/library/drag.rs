@@ -232,12 +232,11 @@ impl App {
             self.library.card_drag = None;
             self.library.pressed = None;
             if let Some(index) = self.library_card_at_pointer()
-                && let Some(card) = self
+                && self
                     .library
                     .cards
                     .get(index)
-                    .filter(|c| c.path == path)
-                    .cloned()
+                    .is_some_and(|card| card.path == path)
             {
                 if !is_folder {
                     self.writing.card_origin =
@@ -245,18 +244,8 @@ impl App {
                     self.writing.card_snapshot =
                         self.library.press_shot.take().map(|(_, shot)| shot);
                 }
-                if let CardContent::TodayDiary(today) = card.content {
-                    self.open_day(today, true);
-                } else if is_folder {
+                if is_folder {
                     self.release_library_folder(index, &path);
-                } else if let Some(root) = self.library_root()
-                    && let Ok(rel) = path.strip_prefix(root)
-                    && let Some((date, part)) = dayleaf_markdown::daily::day_place(
-                        &rel.to_string_lossy().replace('\\', "/"),
-                    )
-                    && part == dayleaf_markdown::daily::DayPart::Thoughts
-                {
-                    self.open_day(date, false);
                 } else {
                     self.open_path(&path);
                 }

@@ -137,7 +137,7 @@ pub(crate) struct CaptureState {
     /// Templates to start from, those used last first; read when the panel opens.
     pub templates: Vec<TemplateEntry>,
     pub hits: CaptureHits,
-    /// Hit rectangle for the floating plus button on Today, Calendar, Tasks and Notes.
+    /// Hit rectangle for the floating plus button on Today, Tasks and Notes.
     pub plus_btn: Rect,
 }
 
@@ -184,10 +184,7 @@ impl App {
 
     /// Whether the floating plus button should be shown on the current page.
     pub(crate) fn plus_button_shown(&self) -> bool {
-        self.tasks_shown()
-            || self.calendar_shown()
-            || self.library_shown()
-            || self.layout.day_panel.h > 0.0
+        self.tasks_shown() || self.library_shown() || self.layout.day_header.h > 0.0
     }
 
     /// Open the quick capture panel.
@@ -212,8 +209,6 @@ impl App {
         }
         self.writing.capture.mode = mode.unwrap_or(if self.tasks_shown() {
             CaptureMode::Task
-        } else if self.calendar_shown() {
-            CaptureMode::Thoughts
         } else if self.library_shown() {
             CaptureMode::Note
         } else {

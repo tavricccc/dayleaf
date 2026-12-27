@@ -348,7 +348,7 @@ impl Action {
             NewFromTemplate => t!("menu-new-from-template"),
             QuickCapture => "快速記錄",
             OpenHome => "今天",
-            OpenCalendar => "日曆",
+            OpenCalendar => "展開或收合月曆",
             OpenTasks => "待辦",
             OpenNotes => "筆記",
             OpenTodayDiary => "寫今天的日記",

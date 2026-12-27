@@ -1,4 +1,4 @@
-//! Measures the four pages share.
+//! Measures the pages share.
 
 use dayleaf_render::Rect;
 
@@ -12,19 +12,17 @@ pub(crate) const SMALL: f32 = 13.0;
 /// Below this width a page is laid out like on a phone.
 pub(crate) const NARROW: f32 = 600.0;
 
-/// Height of a leaf of the week, and in a narrow window with the weekday over the number.
-const WEEK_H: f32 = 46.0;
-const WEEK_H_NARROW: f32 = 56.0;
+pub(crate) const DATE_TITLE: f32 = 58.0;
+pub(crate) const WEEKDAYS: f32 = 20.0;
+
 /// Height of the tabs of a narrow window, with the space below them.
 pub(crate) const TABS_H: f32 = 78.0;
 
-pub(crate) fn week_height(w: f32) -> f32 {
-    if w < NARROW { WEEK_H_NARROW } else { WEEK_H }
-}
-
-/// Height of the title and the week over a day `w` wide.
-pub(crate) fn header_height(w: f32) -> f32 {
-    HEAD_H + week_height(w) + 14.0
+pub(crate) fn picker_rows(month: Option<dayleaf_markdown::daily::DateKey>) -> u32 {
+    month.map_or(1, |first| {
+        (first.weekday_sun0() + dayleaf_markdown::daily::days_in_month(first.year, first.month))
+            .div_ceil(7)
+    })
 }
 
 /// Space on both sides of the text of a page.

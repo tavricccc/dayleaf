@@ -58,7 +58,7 @@ impl App {
             return;
         }
         let shown = (self.editor.active())
-            .filter(|_| !self.calendar_shown() && !self.tasks_shown())
+            .filter(|_| !self.tasks_shown())
             .map(|doc| doc.id);
         let mut notes = self.editor.recent();
         // 没有未保存的修改、文件又已不在的笔记打不开了，不列出。

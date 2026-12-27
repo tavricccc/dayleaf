@@ -543,16 +543,12 @@ workspace-search-dialog-footer-open = 開啟
 # Quick capture panel
 capture-all-templates = 所有範本…
 
-# The four places, and what is on them.
+# The three places, and what is on them.
 writing-area-today = 今天
-writing-area-calendar = 日曆
 writing-area-tasks = 待辦
 writing-area-notes = 筆記
 writing-back-to-today = 回到今天
 writing-add-button = 新增
-writing-day-no-tasks = 沒有要做的事
-writing-day-no-tasks-past = 這天沒有待辦
-writing-day-unwritten = 還沒寫日記
 writing-diary-hint = 今天過得怎麼樣？
 writing-diary-hint-ahead = 先為這天寫點什麼
 writing-tasks-all = 全部

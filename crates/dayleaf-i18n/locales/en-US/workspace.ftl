@@ -662,16 +662,12 @@ workspace-search-dialog-footer-open = Open
 # Quick capture panel
 capture-all-templates = All templates…
 
-# The four places, and what is on them.
+# The three places, and what is on them.
 writing-area-today = Today
-writing-area-calendar = Calendar
 writing-area-tasks = Tasks
 writing-area-notes = Notes
 writing-back-to-today = Back to today
 writing-add-button = Add
-writing-day-no-tasks = Nothing to do
-writing-day-no-tasks-past = No tasks that day
-writing-day-unwritten = Nothing written yet
 writing-diary-hint = How was your day?
 writing-diary-hint-ahead = Write something for this day
 writing-tasks-all = All

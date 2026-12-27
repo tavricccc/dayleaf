@@ -61,7 +61,7 @@ pub(crate) enum SidebarTarget {
 
 #[derive(Default)]
 pub(crate) struct Navigation {
-    pub(crate) areas: [(Rect, super::writing::WritingArea); 4],
+    pub(crate) areas: [(Rect, super::writing::WritingArea); 3],
     pub(crate) cloud_server: Rect,
     pub(crate) cloud_status: Rect,
     pub(crate) files_tab: Rect,
@@ -416,7 +416,7 @@ impl App {
         }
     }
 
-    /// Change what the side column lists below the four places.
+    /// Change what the side column lists below the three places.
     pub(crate) fn set_side_list(&mut self, mode: super::SidebarFileMode) {
         self.panels.sidebar.file_mode = mode;
         self.relayout();

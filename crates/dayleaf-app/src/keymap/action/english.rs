@@ -20,7 +20,7 @@ impl Action {
             NewFromTemplate => "New from Template",
             QuickCapture => "Quick Capture",
             OpenHome => "Go to Today",
-            OpenCalendar => "Go to Calendar",
+            OpenCalendar => "Toggle Diary Calendar",
             OpenTasks => "Go to Tasks",
             OpenNotes => "Go to Notes",
             OpenTodayDiary => "Open Today's Diary",

@@ -86,7 +86,7 @@ fn writing_card_and_header_behavior() {
     let tea = root.join("Recipes/茶.md");
     paint(&mut app);
 
-    // The search field is over the four places; the library and the settings stand at the bottom.
+    // The search field is over the three places; the library and the settings stand at the bottom.
     let nav = &app.panels.sidebar.navigation;
     assert_eq!(nav.files_tab, Rect::default());
     assert!(nav.folder_menu.w > 0.0);

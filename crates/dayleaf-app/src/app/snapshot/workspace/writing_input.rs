@@ -46,37 +46,35 @@ fn note_behind(name: &str, area: WritingArea) -> (App, PathBuf) {
 }
 
 #[test]
-fn typing_on_calendar_and_tasks_leaves_the_note_behind_them_alone() {
-    for area in [WritingArea::Calendar, WritingArea::Tasks] {
-        let (mut app, _root) = note_behind("area-typing", area);
-        assert!(app.area_page_shown());
-        key(&mut app, Key::Character("x".into()));
-        named(&mut app, NamedKey::Enter);
-        named(&mut app, NamedKey::Backspace);
-        app.on_ime(Ime::Commit("字".into()));
-        app.run_action(crate::keymap::Action::DeleteLine);
-        app.run_action(crate::keymap::Action::Find);
-        assert!(!app.editor.active().unwrap().is_dirty());
-        assert!(!app.bars.find.open);
-        assert!(app.area_page_shown());
-    }
+fn typing_on_tasks_leaves_the_note_behind_it_alone() {
+    let area = WritingArea::Tasks;
+    let (mut app, _root) = note_behind("area-typing", area);
+    assert!(app.area_page_shown());
+    key(&mut app, Key::Character("x".into()));
+    named(&mut app, NamedKey::Enter);
+    named(&mut app, NamedKey::Backspace);
+    app.on_ime(Ime::Commit("字".into()));
+    app.run_action(crate::keymap::Action::DeleteLine);
+    app.run_action(crate::keymap::Action::Find);
+    assert!(!app.editor.active().unwrap().is_dirty());
+    assert!(!app.bars.find.open);
+    assert!(app.area_page_shown());
 }
 
 #[test]
-fn opening_a_note_leaves_calendar_and_tasks() {
-    for area in [WritingArea::Calendar, WritingArea::Tasks] {
-        let (mut app, root) = note_behind("area-open", area);
-        app.open_path(&root.join("會議記錄.md"));
-        assert!(!app.area_page_shown());
+fn opening_a_note_leaves_tasks() {
+    let area = WritingArea::Tasks;
+    let (mut app, root) = note_behind("area-open", area);
+    app.open_path(&root.join("會議記錄.md"));
+    assert!(!app.area_page_shown());
 
-        app.go_writing_area(area);
-        app.open_path(&root.join("格式總覽.md"));
-        assert!(!app.area_page_shown());
+    app.go_writing_area(area);
+    app.open_path(&root.join("格式總覽.md"));
+    assert!(!app.area_page_shown());
 
-        app.go_writing_area(area);
-        app.browse_library_folder(root.join("小說"), Focus::Editor);
-        assert!(!app.area_page_shown());
-    }
+    app.go_writing_area(area);
+    app.browse_library_folder(root.join("小說"), Focus::Editor);
+    assert!(!app.area_page_shown());
 }
 
 #[test]
@@ -136,7 +134,7 @@ fn editing_a_todo_in_place_survives_leaving_the_page() {
         field.select_all();
         field.insert("改過的待辦")
     });
-    app.go_writing_area(WritingArea::Calendar);
+    app.go_writing_area(WritingArea::Today);
     let text = std::fs::read_to_string(root.join(&todo.note)).unwrap();
     assert!(text.contains("改過的待辦") && !text.contains(&todo.source));
 }

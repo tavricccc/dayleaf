@@ -44,7 +44,7 @@ pub(crate) mod unused_images;
 pub(super) mod watch;
 pub(crate) mod writing;
 
-/// What the side column lists below the four places: the notes changed last, or the folders as a
+/// What the side column lists below the three places: the notes changed last, or the folders as a
 /// tree or as one flat list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum SidebarFileMode {

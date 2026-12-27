@@ -45,9 +45,8 @@ pub(super) const DEFAULT: &[PresetRow] = &[
     // 写作与格式
     row(QuickCapture, Global, &["ctrl+shift+space"]),
     row(OpenHome, Global, &["alt+1"]),
-    row(OpenCalendar, Global, &["alt+2"]),
-    row(OpenTasks, Global, &["alt+3"]),
-    row(OpenNotes, Global, &["alt+4"]),
+    row(OpenTasks, Global, &["alt+2"]),
+    row(OpenNotes, Global, &["alt+3"]),
     row(OpenTodayDiary, Global, &["alt+d"]),
     row(PrevDay, Global, &["ctrl+alt+left"]),
     row(NextDay, Global, &["ctrl+alt+right"]),

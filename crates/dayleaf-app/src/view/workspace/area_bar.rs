@@ -1,4 +1,4 @@
-//! The four places as an icon capsule at the bottom left of a narrow window.
+//! The three places as an icon capsule at the bottom left of a narrow window.
 
 use dayleaf_render::{Color, Frame, Rect};
 

@@ -1,4 +1,4 @@
-//! Mouse, keyboard, and scroll event handling for the writing areas (`Calendar`, `Tasks`,
+//! Mouse, keyboard, and scroll event handling for the writing areas (`Tasks`,
 //! the day page, the tabs, `CapturePanel`, and `WritingNotice`).
 
 use dayleaf_markdown::daily::DateKey;
@@ -124,31 +124,18 @@ impl App {
         if self.plus_button_shown() && writing.capture.plus_btn.contains(x, y) {
             return Some(WritingSpot::Button(writing.capture.plus_btn));
         }
-        if writing.editing.is_some() && self.shown_todo_hits().editor.contains(x, y) {
+        if writing.editing.is_some() && writing.tasks.hits.todos.editor.contains(x, y) {
             return Some(WritingSpot::Field);
         }
         if self.area_page_shown() {
-            return self.layout.editor.contains(x, y).then(|| {
-                if self.calendar_shown() {
-                    among(Box::new(writing.calendar.hits.buttons()))
-                } else {
-                    among(Box::new(writing.tasks.hits.buttons()))
-                }
-            });
+            return self
+                .layout
+                .editor
+                .contains(x, y)
+                .then(|| among(Box::new(writing.tasks.hits.buttons())));
         }
         (self.layout.day_header.contains(x, y) || self.layout.day_panel.contains(x, y))
             .then(|| among(Box::new(writing.day.hits.buttons())))
-    }
-
-    /// The todos on screen, whichever page they are on.
-    pub(in crate::app) fn shown_todo_hits(&self) -> &TodoHits {
-        if self.tasks_shown() {
-            &self.writing.tasks.hits.todos
-        } else if self.calendar_shown() {
-            &self.writing.calendar.hits.todos
-        } else {
-            &self.writing.day.hits.todos
-        }
     }
 
     /// Intercept mouse clicks belonging to writing overlays or area views.
@@ -197,15 +184,7 @@ impl App {
             }
         }
 
-        // 4. Calendar view.
-        if self.calendar_shown() && self.layout.editor.contains(x, y) {
-            if button == MouseButton::Left {
-                return self.click_calendar(x, y);
-            }
-            return false;
-        }
-
-        // 5. Tasks view.
+        // 4. Tasks view.
         if self.tasks_shown() && self.layout.editor.contains(x, y) {
             if button == MouseButton::Left {
                 return self.click_tasks(x, y);
@@ -213,7 +192,7 @@ impl App {
             return false;
         }
 
-        // 6. The week above an open day, and the panel beside it.
+        // 6. The week above an open day, and the thoughts above it.
         if button == MouseButton::Left
             && (self.layout.day_header.contains(x, y) || self.layout.day_panel.contains(x, y))
         {
@@ -224,7 +203,6 @@ impl App {
         // 7. Standalone note/web link cards inside Markdown preview.
         if button == MouseButton::Left
             && !self.library_shown()
-            && !self.calendar_shown()
             && !self.tasks_shown()
             && self.layout.editor.contains(x, y)
         {
@@ -405,40 +383,6 @@ impl App {
         self.request_redraw();
     }
 
-    fn click_calendar(&mut self, x: f32, y: f32) -> bool {
-        let hits = self.writing.calendar.hits.clone();
-        if self.press_todos(&hits.todos, x, y) {
-            return true;
-        }
-        if hits.prev.contains(x, y) {
-            self.turn_month(-1);
-        } else if hits.next.contains(x, y) {
-            self.turn_month(1);
-        } else if hits.back_to_today.contains(x, y) {
-            self.turn_month(-self.writing.calendar.month);
-        } else if hits.chosen.contains(x, y)
-            && let Some(day) = self.writing.calendar.chosen
-        {
-            self.open_day(day, false);
-        } else if let Some(&(_, day)) = hits.days.iter().find(|(r, _)| r.contains(x, y)) {
-            // In a narrow window the first press shows the day below the month.
-            if hits.chosen.h > 0.0 && self.writing.calendar.chosen != Some(day) {
-                self.writing.calendar.chosen = Some(day);
-                self.request_redraw();
-            } else {
-                self.open_day(day, false);
-            }
-        }
-        true
-    }
-
-    fn turn_month(&mut self, by: i32) {
-        let calendar = &mut self.writing.calendar;
-        calendar.month = (calendar.month + by).clamp(-1200, 1200);
-        calendar.chosen = None;
-        self.request_redraw();
-    }
-
     /// Press on a list of todos: tick one, or write in it. False when nothing of them was hit.
     fn press_todos(&mut self, hits: &TodoHits, x: f32, y: f32) -> bool {
         if self.writing.editing.is_some() {
@@ -466,11 +410,7 @@ impl App {
 
     /// Finish a todo or take that back. The row stays where it is until the page is left.
     fn tick_todo(&mut self, todo: &Todo) {
-        let ticked = if self.tasks_shown() {
-            &mut self.writing.tasks.ticked
-        } else {
-            &mut self.writing.day.ticked
-        };
+        let ticked = &mut self.writing.tasks.ticked;
         if todo.done {
             ticked.remove(&todo.id);
         } else {
@@ -512,17 +452,23 @@ impl App {
         true
     }
 
-    /// Press on the week above an open day or on the panel beside it.
+    /// Press on the week above an open day or on the thoughts above it.
     fn click_day(&mut self, x: f32, y: f32) {
         let hits = self.writing.day.hits.clone();
-        if self.press_todos(&hits.todos, x, y) {
-            return;
-        }
-        let day = &mut self.writing.day;
-        if hits.prev_week.contains(x, y) {
-            day.week_offset = (day.week_offset - 1).max(-5200);
-        } else if hits.next_week.contains(x, y) {
-            day.week_offset = (day.week_offset + 1).min(5200);
+        if hits.toggle.contains(x, y) {
+            self.toggle_diary_month();
+        } else if hits.previous.contains(x, y) || hits.next.contains(x, y) {
+            let step = if hits.previous.contains(x, y) { -1 } else { 1 };
+            if let Some(month) = self.writing.day.month {
+                self.writing.day.month = Some(
+                    month
+                        .add_days(if step < 0 { -1 } else { 31 })
+                        .start_of_month(),
+                );
+                self.relayout();
+            } else {
+                self.step_active_day(step * 7);
+            }
         } else if hits.back_to_today.contains(x, y) {
             self.open_day(local_today(), false);
         } else if let Some(&(_, day)) = hits.week_days.iter().find(|(r, _)| r.contains(x, y)) {
@@ -632,7 +578,7 @@ impl App {
         }
     }
 
-    /// Keyboard handler while Calendar or Tasks is on screen and nothing in it is being written.
+    /// Keyboard handler while Tasks is on screen and nothing in it is being written.
     pub(in crate::app) fn on_key_area_page(&mut self, event: &KeyPress) {
         let no_mod = !self.pointer.modifiers.control_key()
             && !self.pointer.modifiers.alt_key()
@@ -643,15 +589,6 @@ impl App {
             && !self.writing.capture.open
         {
             self.open_capture(None);
-            return;
-        }
-        if self.calendar_shown() {
-            match &event.logical_key {
-                Key::Named(NamedKey::ArrowLeft | NamedKey::PageUp) => self.turn_month(-1),
-                Key::Named(NamedKey::ArrowRight | NamedKey::PageDown) => self.turn_month(1),
-                Key::Named(NamedKey::Home) => self.turn_month(-self.writing.calendar.month),
-                _ => {}
-            }
             return;
         }
         let (scroll, max) = (self.writing.tasks.scroll, self.writing.tasks.max_scroll);

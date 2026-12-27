@@ -144,18 +144,6 @@ impl WritingIndex {
     pub(crate) fn thoughts_on(&self, day: DateKey) -> &[Thought] {
         self.thoughts.get(&day).map_or(&[], Vec::as_slice)
     }
-
-    /// Excerpt for a past day card: diary excerpt if present, else joined quick thoughts.
-    pub(crate) fn day_excerpt(&self, day: DateKey) -> String {
-        if let Some(d) = self.diary_excerpts.get(&day) {
-            return d.clone();
-        }
-        self.thoughts_on(day)
-            .iter()
-            .map(|t| t.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n")
-    }
 }
 
 fn extract_excerpt(text: &str) -> String {

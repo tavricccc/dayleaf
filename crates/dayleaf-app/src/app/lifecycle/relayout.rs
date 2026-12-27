@@ -214,51 +214,32 @@ impl App {
         self.place_message();
     }
 
-    /// An open day has its week above the text, and its tasks and thoughts beside it, or below it
-    /// when there is no room for both.
+    /// Thoughts only take space when present. Keep the rest of the column for the diary.
     fn place_day(&mut self) {
-        use crate::layout::page::header_height;
-        /// Narrowest page that shows the diary and the panel side by side.
-        const SIDE_BY_SIDE: f32 = 640.0;
-        const MARGIN: f32 = 14.0;
+        use crate::layout::page::{DATE_TITLE, WEEKDAYS, picker_rows};
         self.layout.day_header = Rect::default();
         self.layout.day_panel = Rect::default();
-        let l = &self.layout;
-        if self.library_shown()
-            || self.area_page_shown()
-            || crate::app::workspace::writing::active_diary_day(self).is_none()
-            || l.editor.h < 320.0
-            || l.editor.w < 260.0
-        {
+        let Some(day) = crate::app::workspace::writing::active_diary_day(self) else {
+            return;
+        };
+        let page = self.layout.editor;
+        if page.h < 240.0 || page.w < 250.0 {
             return;
         }
-        let l = &mut self.layout;
-        let page = l.editor;
-        let header = header_height(page.w);
-        l.day_header = Rect::new(page.x, page.y, page.w, header);
+        let rows = picker_rows(self.writing.day.month);
+        let header = (DATE_TITLE + WEEKDAYS + 42.0 * rows as f32).min(page.h - 72.0);
+        self.layout.day_header = Rect::new(page.x, page.y, page.w, header);
         let body = Rect::new(page.x, page.y + header, page.w, page.h - header);
-        let (diary, panel) = if page.w >= SIDE_BY_SIDE {
-            let w = (page.w * 0.4).clamp(300.0, 460.0).floor();
-            let x = page.right() - MARGIN - w;
-            (
-                Rect::new(body.x, body.y, x - body.x, body.h),
-                Rect::new(x, body.y, w, body.h - MARGIN),
-            )
-        } else {
-            let h = (body.h * 0.5).max(190.0).min(body.h - 100.0).floor();
-            let y = body.bottom() - h;
-            (
-                Rect::new(body.x, body.y, body.w, body.h - h - 8.0),
-                Rect::new(body.x + 10.0, y, body.w - 20.0, h - 10.0),
-            )
-        };
-        l.day_panel = panel;
+        let height = self.jottings_height(day, body, self.frame.renderer.as_ref());
+        let l = &mut self.layout;
+        if height > 0.0 {
+            l.day_panel = Rect::new(body.x, body.y, body.w, height);
+        }
+        let diary = Rect::new(body.x, body.y + height, body.w, body.h - height);
         for rect in [&mut l.editor, &mut l.gutter, &mut l.text] {
             rect.y = diary.y;
             rect.h = diary.h;
         }
-        l.text.w = (l.text.w - (page.w - diary.w)).max(0.0);
-        l.editor.w = diary.w;
         if l.search.h > 0.0 {
             l.search.x = (diary.right() - SCROLLBAR_HIT - 8.0 - l.search.w).max(diary.x);
             l.search.y = diary.y + 8.0;
@@ -290,7 +271,7 @@ impl App {
             return;
         }
         let search_dialog = self.product_search_dialog();
-        // A narrow window has the four places in tabs below the sheet.
+        // A narrow window has the three places in tabs below the sheet.
         let tabs_h =
             if self.layout.window.w < SIDEBAR_AUTO_HIDE_WIDTH && self.library_root().is_some() {
                 crate::layout::page::TABS_H

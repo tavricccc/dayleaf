@@ -932,7 +932,7 @@ pub enum MenuTarget {
         dayleaf_markdown::daily::Thought,
         dayleaf_markdown::daily::DateKey,
     ),
-    /// Right-click menu on a task row in Tasks, Calendar, or Day view.
+    /// Right-click menu on a task row in Tasks.
     WritingTodo(dayleaf_markdown::todos::Todo),
 }
 

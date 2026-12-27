@@ -239,7 +239,7 @@ impl Action {
     }
 
     /// Whether the command works on the document in the main pane, and so has nothing to work on
-    /// while Calendar or Tasks is shown there.
+    /// while Tasks is shown there.
     pub fn needs_open_document(self) -> bool {
         matches!(self.group(), Group::Edit | Group::Writing) || self.shows_open_document()
     }

@@ -245,3 +245,42 @@ fn card_previews_keep_the_state_of_tasks() {
         ]
     );
 }
+
+#[test]
+fn diary_folder_browses_by_day_and_returns_without_switching_to_today() {
+    use super::writing_shots::{build_demo_notebook, new_demo_app};
+    use crate::app::workspace::writing::{WritingArea, local_today};
+    use dayleaf_markdown::daily::{DayPart, day_path};
+
+    let root = build_demo_notebook("diary-folder");
+    let old = root.join(day_path(local_today().add_days(-400), DayPart::Diary));
+    std::fs::write(&old, "edited later").unwrap();
+    let mut app = new_demo_app(&root, false);
+    let folder = root.join("日記");
+    let open = |app: &mut App, path: &std::path::Path| {
+        let i = app
+            .library
+            .cards
+            .iter()
+            .position(|card| card.path == path)
+            .unwrap();
+        let rect = hit(app, LibraryTarget::Card(i));
+        press(app, rect);
+    };
+    open(&mut app, &folder);
+    assert_eq!(app.library.folder.as_ref(), Some(&folder));
+    assert_eq!(app.library.cards.last().unwrap().path, old);
+    let yesterday = root.join(day_path(local_today().add_days(-1), DayPart::Diary));
+    open(&mut app, &yesterday);
+    assert_eq!(app.editor.active().unwrap().path.as_ref(), Some(&yesterday));
+    assert_eq!(app.writing_place(), WritingArea::Notes);
+    assert_eq!(app.layout.day_header.h, 0.0);
+    app.step_workspace_path(false);
+    paint(&mut app);
+    assert!(app.library_shown());
+    assert_eq!(app.library.folder.as_ref(), Some(&folder));
+    app.go_writing_area(WritingArea::Today);
+    paint(&mut app);
+    assert_eq!(app.writing_place(), WritingArea::Today);
+    assert!(app.layout.day_header.h > 0.0);
+}

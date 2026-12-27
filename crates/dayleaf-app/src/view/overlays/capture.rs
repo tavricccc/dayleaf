@@ -122,7 +122,7 @@ fn option_chips(app: &App) -> Vec<OptionChip> {
     }
 }
 
-/// Draw the floating plus button on Today, Calendar, Tasks and Notes.
+/// Draw the floating plus button on Today, Tasks and Notes.
 pub(crate) fn draw_plus_button(app: &mut App, frame: &mut Frame<'_>) {
     if !app.plus_button_shown() || app.writing.capture.open {
         app.writing.capture.plus_btn = Rect::default();

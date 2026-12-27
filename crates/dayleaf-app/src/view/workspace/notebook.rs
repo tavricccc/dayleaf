@@ -135,7 +135,7 @@ fn draw_row_text(app: &App, frame: &mut Frame<'_>, row: Rect, x: f32, text: &str
     frame.text(FontKind::Ui, size, x, base, &label, app.palette.text, row);
 }
 
-/// Draw the four places and the pinned notes.
+/// Draw the three places and the pinned notes.
 pub(super) fn draw_places(app: &App, frame: &mut Frame<'_>) {
     use crate::app::workspace::notebook::SidebarSection;
     use crate::app::workspace::writing::WritingArea;

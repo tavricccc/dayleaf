@@ -42,7 +42,13 @@ pub(crate) fn draw_hero_header_with_color(
 ) -> f32 {
     let p = &app.palette;
     let x = area.x + margin(area);
-    let num_size = if area.w < NARROW { 60.0 } else { 76.0 };
+    let num_size = if matches!(place, NumberPlace::Day | NumberPlace::Calendar) {
+        46.0
+    } else if area.w < NARROW {
+        60.0
+    } else {
+        76.0
+    };
     let num_baseline = area.y + num_size * 0.78;
     let tracking = -0.045 * num_size;
     let mut end = x - 4.0;

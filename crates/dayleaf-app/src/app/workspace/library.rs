@@ -162,8 +162,6 @@ pub(crate) enum CardContent {
     Note(Vec<PreviewLine>),
     /// 渐进加载第一阶段：已拿到笔记标题，正等待后台读取正文摘要。
     PendingNote,
-    /// Virtual "Today" card prepended inside the `日記` folder when today's diary does not yet exist.
-    TodayDiary(dayleaf_markdown::daily::DateKey),
     Attachment(AttachmentKind),
     File,
     /// A folder and how many things are in it, once counted.
@@ -414,6 +412,7 @@ impl App {
     pub(in crate::app) fn browse_library_folder(&mut self, folder: PathBuf, focus: Focus) {
         self.leave_area_page();
         self.remember_workspace_visit();
+        self.writing.area = super::writing::WritingArea::Notes;
         if self.notebook_sidebar() && focus == Focus::Editor {
             self.reveal_path(&folder);
         }
@@ -872,11 +871,14 @@ fn home_entries(root: &Path, folder: &Path, options: &ListingOptions) -> io::Res
     let mut entries = sorted_entries(folder, options)?;
     if !options.show_hidden {
         let pictures = dayleaf_editor::paste::assets_folder(Some(root), &root.join("_.md"));
-        // The days have the calendar.
-        let days = root.join(dayleaf_markdown::daily::DayPart::Diary.folder());
-        entries.retain(|entry| {
-            entry.kind != EntryKind::Dir || (entry.path != pictures && entry.path != days)
-        });
+        entries.retain(|entry| entry.kind != EntryKind::Dir || entry.path != pictures);
+    }
+    if options.manual.is_none()
+        && folder == root.join(dayleaf_markdown::daily::DayPart::Diary.folder())
+    {
+        let split = entries.partition_point(|entry| entry.kind == EntryKind::Dir);
+        entries[split..]
+            .sort_by_key(|entry| std::cmp::Reverse(super::writing::diary_day_of(&entry.path)));
     }
     Ok(entries)
 }
@@ -991,26 +993,6 @@ fn scan_entry(
     card
 }
 
-fn today_diary_card_if_needed(root: &Path, folder: &Path, existing: &[DirEntry]) -> Option<Card> {
-    let rel = folder.strip_prefix(root).ok()?;
-    if rel.to_string_lossy().replace('\\', "/") != dayleaf_markdown::daily::DayPart::Diary.folder()
-    {
-        return None;
-    }
-    let today = crate::app::workspace::writing::local_today();
-    let today_name = format!("{}.md", today.stamp());
-    if existing.iter().any(|e| e.name == today_name) {
-        return None;
-    }
-    Some(Card {
-        path: folder.join(&today_name),
-        name: "今天".to_owned(),
-        content: CardContent::TodayDiary(today),
-        modified: None,
-        inside: None,
-    })
-}
-
 /// 渐进扫描：先立刻发回目录项占位卡片，再按批次流式补齐封面、摘要与附件缩略图。
 ///
 /// 返回 `Ok(true)` 表示已发回占位并按批次完成；`Ok(false)` 表示目录为空。
@@ -1022,20 +1004,13 @@ fn scan_library_progressive(
     emit: &impl Fn(ScanUpdate),
 ) -> io::Result<bool> {
     let entries = home_entries(root, folder, options)?;
-    let today_card = today_diary_card_if_needed(root, folder, &entries);
-    if entries.is_empty() && today_card.is_none() {
+    if entries.is_empty() {
         return Ok(false);
     }
-    let mut listing: Vec<Card> =
-        Vec::with_capacity(entries.len() + usize::from(today_card.is_some()));
-    let offset = usize::from(today_card.is_some());
-    if let Some(card) = today_card {
-        listing.push(card);
-    }
-    listing.extend(entries.iter().map(placeholder_card));
-    emit(ScanUpdate::Listing(listing));
-
-    let (mut start, mut files) = (offset, false);
+    emit(ScanUpdate::Listing(
+        entries.iter().map(placeholder_card).collect(),
+    ));
+    let (mut start, mut files) = (0, false);
     let mut cards = Vec::with_capacity(SCAN_BATCH_SIZE);
     let mut attachments = HashMap::new();
     let mut flush = |cards: &mut Vec<Card>, attachments: &mut Attachments| {
@@ -1078,14 +1053,10 @@ fn scan_library(
     canceled: impl Fn() -> bool,
 ) -> io::Result<Snapshot> {
     let entries = home_entries(root, folder, options)?;
-    let today_card = today_diary_card_if_needed(root, folder, &entries);
     let mut snapshot = Snapshot {
-        cards: Vec::with_capacity(entries.len() + usize::from(today_card.is_some())),
+        cards: Vec::with_capacity(entries.len()),
         attachments: HashMap::new(),
     };
-    if let Some(card) = today_card {
-        snapshot.cards.push(card);
-    }
     for entry in entries {
         if canceled() {
             return Err(io::Error::from(io::ErrorKind::Interrupted));

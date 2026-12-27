@@ -382,9 +382,7 @@ impl App {
             NewFromTemplate => self.open_template_picker(),
             QuickCapture => self.quick_capture(),
             OpenHome => self.go_writing_area(crate::app::workspace::writing::WritingArea::Today),
-            OpenCalendar => {
-                self.go_writing_area(crate::app::workspace::writing::WritingArea::Calendar)
-            }
+            OpenCalendar => self.toggle_diary_month(),
             OpenTasks => self.go_writing_area(crate::app::workspace::writing::WritingArea::Tasks),
             OpenNotes => self.go_writing_area(crate::app::workspace::writing::WritingArea::Notes),
             OpenTodayDiary => self.open_today_diary(),
