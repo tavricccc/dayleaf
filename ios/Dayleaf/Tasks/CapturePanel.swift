@@ -9,6 +9,13 @@ struct CapturePanel: View {
     @Environment(Desk.self) private var desk
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var panelTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        // Liquid Glass already interpolates the frame from the plus button.
+        if #available(iOS 26.0, *) { return .opacity }
+        return .scale(scale: 0.4, anchor: .bottomTrailing).combined(with: .opacity)
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             if capture.isOpen {
@@ -22,8 +29,7 @@ struct CapturePanel: View {
                 Panel(glass: glass)
                     .padding(.leading, desk.sidebarWidth)
                     .measured(as: .capture, in: bars)
-                    .transition(
-                        reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .bottomTrailing).combined(with: .opacity))
+                    .transition(panelTransition)
             }
         }
         .animation(reduceMotion ? nil : .quick, value: capture.isOpen)
