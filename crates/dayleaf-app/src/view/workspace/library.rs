@@ -602,22 +602,24 @@ impl CardBrush<'_> {
             self.clip,
         );
 
-        // Draw the user's chosen folder icon quietly inside the front flap.
-        icons::ui(
-            frame,
-            icon.ui_icon(),
-            (front.x + 22.0, front.y + front.h * 0.5),
-            16.0,
-            if takes {
-                accent.fill
-            } else {
-                p.text_muted.alpha(0.75)
-            },
-            self.clip,
-        );
+        // Draw the user's chosen folder icon quietly inside the front flap only if non-default.
+        if icon != crate::app::workspace::writing::FolderIcon::Folder {
+            icons::ui(
+                frame,
+                icon.ui_icon(),
+                (front.x + 22.0, front.y + front.h * 0.5),
+                16.0,
+                if takes {
+                    accent.fill
+                } else {
+                    p.text_muted.alpha(0.75)
+                },
+                self.clip,
+            );
+        }
 
-        // Name (15) and count (13 soft) below the folder.
-        let label_y = body.bottom() + 20.0;
+        // Name (15) and count (13 soft) below the folder, with ~9px breathing room below the sheet.
+        let label_y = body.bottom() + 24.0;
         let name = truncate_to_width(frame, FontKind::Ui, 15.0, name, rect.w);
         frame.text(
             FontKind::Ui,
@@ -713,7 +715,7 @@ impl CardBrush<'_> {
         }
 
         // Name (15) and date (13 soft) below the sheet.
-        let label_y = sheet.bottom() + 20.0;
+        let label_y = sheet.bottom() + 24.0;
         let name = truncate_to_width(frame, FontKind::Ui, 15.0, &name, rect.w);
         frame.text(FontKind::Ui, 15.0, rect.x, label_y, &name, p.text, clip);
         frame.text(
@@ -751,8 +753,9 @@ impl CardBrush<'_> {
             };
             let wrapped =
                 crate::layout::wrap_text(text, area.w, |s| frame.measure(FontKind::Ui, SMALL, s));
+            let max_rows = (area.h / LINE).floor().max(1.0) as usize;
             for line in wrapped {
-                if row == 4 {
+                if row >= max_rows {
                     self.fade_last_line(frame, area, clip);
                     return;
                 }
