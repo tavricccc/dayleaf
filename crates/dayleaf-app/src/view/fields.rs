@@ -242,7 +242,7 @@ pub(crate) fn draw_area_field(
 
     // 界面字体按统一的界面基线绘制，其他字体按自身的度量在行内垂直居中。
     let line_text = |frame: &mut Frame<'_>, line: Rect, text: &str, color: Color| {
-        if font == FontKind::Ui {
+        if font == FontKind::Ui && (size - app.fonts.ui).abs() < 0.01 {
             ui_text(frame, app, area.x, line, text, color, area);
         } else {
             let metrics = frame.metrics(font, size);
