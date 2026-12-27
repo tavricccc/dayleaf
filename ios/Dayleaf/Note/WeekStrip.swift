@@ -95,15 +95,11 @@ struct WeekStrip: View {
                         let picked = days[index]
                         if draggedDay == nil || !Day.isSame(draggedDay!, picked) {
                             draggedDay = picked
+                            if !Day.isSame(picked, day) { library.open(day: picked) }
                         }
                     }
                     .onEnded { _ in
-                        if let picked = draggedDay {
-                            draggedDay = nil
-                            if !Day.isSame(picked, day) {
-                                library.open(day: picked)
-                            }
-                        }
+                        draggedDay = nil
                     }
             )
         }

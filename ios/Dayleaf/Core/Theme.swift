@@ -61,6 +61,8 @@ struct HexColor: Decodable, Equatable {
     let ui: UIColor
     var color: Color { Color(uiColor: ui) }
 
+    init(_ color: UIColor) { ui = color }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let text = try container.decode(String.self)
@@ -118,6 +120,10 @@ final class Appearance {
     func theme(for scheme: ColorScheme, typeSize: DynamicTypeSize) -> Theme {
         let automatic = scheme == .dark ? "night" : "day"
         var theme = chosen ?? Theme.all.first { $0.id == automatic } ?? Theme.all[0]
+        if theme.dark {
+            theme.editorBg = HexColor(.black)
+            theme.frameBg = theme.editorBg
+        }
         theme.hue = hue
         theme.fonts = "\(typeface.look) \(typeSize)"
         return theme

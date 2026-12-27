@@ -15,7 +15,7 @@ struct SettingsView: View {
         @Bindable var appearance = appearance
         NavigationStack {
             Form {
-                Section("外觀") {
+                Section {
                     Group {
                         ThemePicker()
                         HuePicker()
@@ -36,7 +36,7 @@ struct SettingsView: View {
                     }
                     .frame(minHeight: 44)
                 }
-                .listRowBackground(theme.panel)
+                .listRowBackground(theme.editorBg.color)
 
                 Section("圖片") {
                     Toggle(isOn: $compressesPictures.animation(.quick)) {
@@ -59,7 +59,7 @@ struct SettingsView: View {
                         .frame(minHeight: 44)
                     }
                 }
-                .listRowBackground(theme.panel)
+                .listRowBackground(theme.editorBg.color)
 
                 Section("同步") {
                     LabeledContent {
@@ -113,12 +113,12 @@ struct SettingsView: View {
                 .multilineTextAlignment(.trailing)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .listRowBackground(theme.panel)
+                .listRowBackground(theme.editorBg.color)
 
                 Section {
                     LabeledContent { Text(version) } label: { Label("版本", systemImage: "info.circle") }
                 }
-                .listRowBackground(theme.panel)
+                .listRowBackground(theme.editorBg.color)
             }
             .interfaceFont(15, style: .subheadline)
             .foregroundStyle(theme.text.color)
@@ -209,9 +209,9 @@ private struct HuePicker: View {
                     UISelectionFeedbackGenerator().selectionChanged()
                     withAnimation(.quick) { appearance.hue = hue }
                 } label: {
-                    Leaf.small.fill(fill).frame(width: 30, height: 30)
+                    Circle().fill(fill).frame(width: 26, height: 26)
                         .padding(5)
-                        .overlay { Leaf.row.strokeBorder(isChosen ? fill : .clear, lineWidth: 2.5) }
+                        .overlay { Circle().strokeBorder(isChosen ? fill : .clear, lineWidth: 2) }
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .contentShape(.rect)
                 }
@@ -226,52 +226,38 @@ private struct HuePicker: View {
     }
 }
 
-/// The appearances as small pages in their own colors.
 private struct ThemePicker: View {
     @Environment(Appearance.self) private var appearance
     @Environment(\.theme) private var theme
 
     var body: some View {
-        HStack(spacing: 14) {
-            swatch(nil, name: "自動", colors: ["day", "night"])
-            ForEach(Theme.all) { swatch($0.id, name: $0.nameZhTw, colors: [$0.id]) }
+        HStack {
+            Text("外觀")
+            Spacer()
+            HStack(spacing: 0) {
+                option(nil, name: "自動")
+                ForEach(Theme.all) { option($0.id, name: $0.nameZhTw) }
+            }
         }
-        .padding(.vertical, 8)
     }
 
-    private func swatch(_ id: String?, name: String, colors: [String]) -> some View {
-        let isChosen = appearance.themeID == id
+    private func option(_ id: String?, name: String) -> some View {
+        let selected = appearance.themeID == id
         return Button {
             UISelectionFeedbackGenerator().selectionChanged()
             appearance.themeID = id
         } label: {
-            VStack(spacing: 6) {
-                HStack(spacing: 0) {
-                    ForEach(colors, id: \.self) { color in
-                        if let page = Theme.all.first(where: { $0.id == color }) {
-                            ZStack {
-                                page.editorBg.color
-                                Text("文").font(.document(19, bold: true))
-                                    .foregroundStyle(page.text.color)
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 72)
-                .clipShape(Leaf.row)
-                .overlay {
-                    Leaf.row.strokeBorder(
-                        isChosen ? theme.accent.fill.color : theme.border.color, lineWidth: isChosen ? 2.5 : 1)
-                }
-                Text(name)
-                    .interfaceFont(12, bold: isChosen, style: .caption)
-                    .foregroundStyle(isChosen ? theme.text.color : theme.textMuted.color)
-            }
+            Text(name)
+                .font(.system(size: 14, weight: selected ? .medium : .regular))
+                .foregroundStyle(selected ? theme.text.color : theme.textMuted.color)
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(selected ? theme.chosen : .clear, in: .capsule)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(name)
         .accessibilityIdentifier("theme-" + (id ?? "auto"))
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

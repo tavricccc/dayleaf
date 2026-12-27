@@ -57,7 +57,7 @@ struct FolderCard: View {
         return ZStack(alignment: .topLeading) {
             FolderSide(isFront: false)
                 .fill(theme.folder)
-                .brightness(theme.dark ? -0.05 : -0.04)
+                .brightness(theme.dark ? -0.025 : -0.015)
             ForEach(Array(notes.prefix(3).enumerated()).reversed(), id: \.element.id) { index, note in
                 paper(note, at: index, in: size, flap: flap, mouth: mouth)
             }
@@ -82,7 +82,7 @@ struct FolderCard: View {
     }
 
     /// Where the papers rest, and how far they come out: offset by width and height, and degrees.
-    private static let rest: [(CGFloat, CGFloat, Double)] = [(0, 0.16, 0), (0.03, 0.125, 2.5), (-0.035, 0.1, -3)]
+    private static let rest: [(CGFloat, CGFloat, Double)] = [(0, 0.17, 0), (0.025, 0.09, 1.5), (-0.025, 0.04, -1.5)]
     private static let pulled: [(CGFloat, CGFloat, Double)] = [(0, -0.07, 0), (0.03, -0.065, 2), (-0.03, -0.06, -2.5)]
     private static let springs: [(Double, Double)] = [(320, 21), (230, 18), (170, 15.5)]
 
@@ -136,7 +136,7 @@ private struct FolderSide: Shape {
         let unit = min(w / 190, 1)
         let lean = h * (0.03 * flap + 0.045 * mouth)
         let left = isFront ? h * 0.42 + lean : 0
-        let right = isFront ? h * 0.47 + lean : h * 0.06
+        let right = isFront ? h * 0.52 + lean : h * 0.12
         let inset = isFront ? -3 * flap - 7 * mouth : 0
         let step = w * (isFront ? 0.44 : 0.4)
         let slope: [CGFloat] = isFront ? [-16, 6, 6, 26] : [-22, -6, -2, 14]

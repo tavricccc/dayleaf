@@ -102,7 +102,7 @@ struct LibraryView: View {
                 if isRoot, library.isLoaded, !library.localFiles.isEmpty { localFiles }
             }
             .padding(.horizontal, PageMetrics.padding)
-            .padding(.top, 8)
+            .padding(.top, 18)
             .padding(.bottom, 24)
             .animation(.glide, value: folders)
             .animation(.glide, value: notes.map(\.id))
