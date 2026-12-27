@@ -7,7 +7,7 @@ struct CalendarView: View {
     @Environment(Desk.self) private var desk
     @Environment(\.theme) private var theme
     @State private var month: Int? = 0
-    @State private var chosen = Day.start(of: .now)
+    private var chosen: Date { library.calendarDay }
     /// The room that is kept free below the month where it fills the screen.
     @State private var below: CGFloat = 0
 
@@ -111,7 +111,7 @@ struct CalendarView: View {
     }
 
     private func choose(_ day: Date) {
-        withAnimation(.quick) { chosen = Day.start(of: day) }
+        withAnimation(.quick) { library.calendarDay = Day.start(of: day) }
         if month != Self.offset(of: day) { show(month: Self.offset(of: day)) }
     }
 
@@ -291,6 +291,7 @@ private struct DaySummary: View {
                     .contentShape(.rect)
             }
             .buttonStyle(PressStyle(scale: 0.985))
+            .accessibilityLabel("\(Day.title(of: day))，\(excerpt.isEmpty ? "還沒寫日記" : excerpt)")
             .accessibilityHint("打開這一天")
             .accessibilityIdentifier("daySummary")
             DayTodos(day: day)

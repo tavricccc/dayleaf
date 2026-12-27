@@ -80,8 +80,8 @@ final class Capture {
         }
         let undo: (@MainActor () -> Void)?
         switch mode {
-        case .day: undo = library.jot(text)
-        case .task: undo = library.addTasks(text, tags: tags, day: day)
+        case .day: undo = library.jot(text, on: shownDay)
+        case .task: undo = library.addTasks(text, tags: tags, day: day ?? shownDay)
         case .note where isInDiary:
             undo = library.append(text, to: Day.path(for: .now))
         case .note:
@@ -102,11 +102,20 @@ final class Capture {
         library.notice = .init(text: done, undo: undo)
     }
 
+    private var shownDay: Date? {
+        guard library.document == nil, !library.isSearching else { return nil }
+        switch library.tab {
+        case .today: return library.diary == nil ? nil : library.day
+        case .calendar: return library.calendarDay
+        default: return nil
+        }
+    }
+
     /// What is added shows up on the screen behind the panel.
     private var isSeen: Bool {
         switch mode {
-        case .day: isOnScreen(.now)
-        case .task: (library.tab == .tasks && library.document == nil) || day.map(isOnScreen) == true
+        case .day: isOnScreen(shownDay ?? .now)
+        case .task: (library.tab == .tasks && library.document == nil) || (Words(text).day ?? day ?? shownDay).map(isOnScreen) == true
         case .note: isInDiary && isOnScreen(.now)
         }
     }

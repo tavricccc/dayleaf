@@ -956,6 +956,23 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(Day.weeks(ofMonth: try XCTUnwrap(Day.date(from: "2026-08-15"))).count, 6)
     }
 
+    func testCaptureUsesTheVisibleDayUnlessTheTaskNamesAnother() throws {
+        let capture = Capture(library: library)
+        let date = try XCTUnwrap(Day.date(from: "2030-01-02"))
+        library.open(day: date)
+        capture.open()
+        capture.text = "散步"
+        capture.send()
+        XCTAssertEqual(read(Day.path(for: date, .thoughts))?.hasSuffix(" 散步\n"), true)
+        library.go(to: .calendar)
+        library.calendarDay = date
+        capture.open(.task)
+        capture.text = "買票\n還書 明天"
+        capture.send()
+        let tomorrow = Day.stamp(of: Day.adding(1, to: .now))
+        XCTAssertEqual(read(Todo.inbox), "- [ ] 買票 @2030-01-02\n- [ ] 還書 @\(tomorrow)\n")
+    }
+
     func testThePanelSendsAndGoesOn() async throws {
         let capture = Capture(library: library)
         defer { capture.text = "" }

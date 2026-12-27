@@ -36,6 +36,7 @@ final class Library {
     /// The diary of `day`, which stands on the first screen of 今天.
     private(set) var diary: NoteDocument?
     private(set) var day = Day.start(of: .now)
+    var calendarDay = Day.start(of: .now)
     /// `day` moves on at midnight.
     @ObservationIgnored private var followsToday = true
     /// Where there is room, a note that is left for another one stays below it, to go back to.
