@@ -10,8 +10,8 @@
 - **與上游無關**：不必保持接近。以好用、快、好維護為準。
 - **Typst**：Windows、iPhone、iPad 都能編輯。不做協作、線上套件和所見即所得。
 - **沒有的功能**：分頁、擴充功能、主題匯入、自訂配色、終端機、命令面板、Vim、SSH 工作空間、AI 來源紀錄。舊設定安靜略過，不動使用者資料夾裡的檔案。
-- **外觀**：三端共用一份設計，寫在 `docs/design/README.md`，數值以網頁版的 `css/tokens.css` 為準。自動、淺色、深色，加 11 種強調色，預設葉綠。
-- **四個地方**：今天（主頁）、日曆、待辦、筆記，三端順序和行為相同。今天和待辦底下是輸入列，讀得懂「明天」「週三」「1/5」「#標籤」；規則各寫一份：網頁 `js/words.mjs`、Rust `crates/dayleaf-markdown`、iOS `Core/`，改規則要三邊一起改，測試也相同。
+- **外觀**：三端共用一份設計，寫在 `docs/design/README.md`，數值以網頁版的 `css/tokens.css` 為準。自動、淺色、深色，加 11 種強調色，預設葉綠。極簡：黑白為底、只有一個重點色、細體大數字、每月節奏線。液態玻璃只用在 iOS，Windows 和網頁的浮動元件是實色紙面加陰影。
+- **四個地方**：今天（主頁）、日曆、待辦、筆記，三端順序和行為相同。右下角的「＋」打開新增面板（隨手記、待辦、筆記），讀得懂「明天」「週三」「1/5」「#標籤」；規則各寫一份：網頁 `js/words.mjs`、Rust `crates/dayleaf-markdown`、iOS `Core/`，改規則要三邊一起改，測試也相同。
 - **Windows**：一個窗格一次一篇筆記，保留左右對照。大綱從右邊打開。
 - **iPhone**：單篇閱讀與資料夾導覽。
 - **iPad**：自己的版面。側欄放四個地方和最近的筆記，其餘是一張紙，大綱在右邊，操作接近電腦版。窄視窗就是 iPhone 版面。只有一個視窗。
@@ -43,7 +43,7 @@
 - **解析**：打字時只重讀受影響的段落。`Markdown::far_ranges` 記下和其他段落互相影響的範圍，碰到才整篇重讀。iPhone 走 `crates/dayleaf-mobile-ffi/src/last.rs`，用同一套。
 - **匯出**：HTML 和 iPhone 的 PDF、圖片共用 `crates/dayleaf-preview/src/export/html.rs`，看起來和 App 裡一樣。電腦版的 PDF、圖片是另一套（`export/raster.rs`）。
 - **間距**：iPhone 在 `Rhythm` 和 `PageMetrics`，Windows 在 `crates/dayleaf-theme/src/style.rs` 的 SHEET。
-- **字型**：Windows 用資源圓體 TW（`release/windows/fonts/`）。iPhone 用 SF Pro Rounded，缺的字由 `ios/Dayleaf/Resources/DayleafHanRounded-*.ttc` 補（`scripts/ios-font.py` 產生）。同一個檔案裡有兩套字型：App 用的不含空白和拉丁字母，Typst 用的叫 `Resource Han Rounded TW`，和 Windows 排出來一樣。
+- **字型**：三端介面和筆記都用 SweiInter，大數字用 Light。Windows 打包時從 `ios/Dayleaf/Resources/` 複製 Regular 和 Bold，刪掉那裡的檔案會弄壞 Windows；Light 只有數字，放在 `release/windows/fonts/`。資源圓體只留給 Typst，和 `DayleafHanRounded-*.ttc`（`scripts/ios-font.py` 產生）排出來一樣。
 - **Windows 文字平滑**：依系統的 ClearType 設定，紅、綠、藍各算一次邊緣（`text/smoothing.rs`）；縮放 200% 以上、離屏圖片和匯出用灰階。設定在開視窗時讀取。
 - **Typst**：排版、去標記摘要、標記按鍵和匯出都在 `crates/dayleaf-typst`，不依賴編輯器和介面，iPhone 用同一套。Windows 每份顯示中的文件一條執行緒（`app/preview/pdf/typst.rs`），頁面沿用 PDF 檢視。堆疊固定 64 MB，因為 `third_party/stacker` 不會加大堆疊（iOS 不必編 C）。Typst 的訊息只有英文。
 - **Typst 字型**：和官方 App 相同，放在 `release/windows/fonts/`，中文用資源圓體。沒有附 New Computer Modern 內文字型。
@@ -64,6 +64,7 @@
 ## 發佈與後端
 
 - 主線是 `main`，推送到 `personal`（`tavricccc/dayleaf`）。絕不推送到 `origin` / DEEIX-AI；本機 `backup/upstream-main` 是上游舊版封存，不要合併。
+- 沒有 Mac：iOS 由 GitHub 編譯和測試，畫面用 x86sim 看，步驟在 `AGENTS.md`。
 - iOS 的介面測試全部一起跑會超過 40 分鐘上限，用 `only` 分兩批跑。iPad 的自動測試還沒跑過。
 - Worker 名稱為 `dayleaf`，部署在 `https://dayleaf.tavric.qzz.io`。D1 和 R2 維持內部名稱 `plinth-sync`，因為 Cloudflare 無法改名。筆記庫的隱藏資料夾改為 `.dayleaf`（雲端資料未使用舊名稱）。部署用 `npm run deploy`，設定在 `cloudflare.config.ts` 和 `wrangler.config.ts`；測試和本機執行讀 `wrangler.jsonc`。
 - 舊的 Worker `plinth-sync` 還開著，用同一個資料庫。所有裝置都換到新網址後可以刪掉。
