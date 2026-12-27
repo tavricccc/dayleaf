@@ -1,28 +1,96 @@
-/* Colours and corners, shared by the app and the sign-in pages. The system chooses light or dark
-   unless `data-theme` does. */
+/* Colours, surfaces and shapes shared by the app and account pages.
+   The system chooses light or dark unless `data-theme` does. */
 :root {
   color-scheme: light dark;
-  --hue: #4f8a63;
-  --ground: light-dark(#e9eee8, #171b18);
-  --paper: light-dark(#fcfdfb, #1f2521);
-  --raised: light-dark(#fff, #29302b);
-  --ink: light-dark(#222823, #e8ece7);
-  --soft-ink: light-dark(#667067, #9ca69e);
-  --faint: light-dark(#a0a9a1, #667067);
-  --line: light-dark(rgb(34 40 35 / 9%), rgb(232 236 231 / 10%));
-  --wash: light-dark(rgb(34 40 35 / 5%), rgb(232 236 231 / 6%));
-  --late: light-dark(#b4512a, #f0966a);
-  --danger: light-dark(#c2372e, #ff7f74);
-  --lit: light-dark(#f3e58a, #6d6320);
-  --accent: light-dark(color-mix(in oklab, var(--hue) 88%, black), color-mix(in oklab, var(--hue) 80%, white));
-  --accent-soft: light-dark(color-mix(in oklab, var(--hue) 15%, #fcfdfb), color-mix(in oklab, var(--hue) 26%, #1f2521));
-  --accent-ink: light-dark(color-mix(in oklab, var(--hue) 62%, #0c140e), color-mix(in oklab, var(--hue) 42%, white));
-  --shadow: 0 1px 2px light-dark(rgb(38 52 41 / 6%), rgb(0 0 0 / 20%)), 0 10px 34px light-dark(rgb(38 52 41 / 8%), rgb(0 0 0 / 28%));
-  --leaf: 14px 5px;
-  --leaf-small: 9px 3px;
-  --leaf-large: 26px 10px;
+  --hue: #3F7A56;
+  --ground: #FFFFFF;
+  --paper: #FFFFFF;
+  --folder: #F3F4F2;
+  --raised: #FFFFFF;
+  --ink: #1B1D1B;
+  --soft-ink: #6F7470;
+  --faint: #C3C7C4;
+  --line: #EDEDEB;
+  --chosen: rgb(0 0 0 / 6%);
+  --edge: rgb(0 0 0 / 7%);
+  --dim: rgb(0 0 0 / 14%);
+  --late: #B8562C;
+  --danger: #C2372E;
+  --lit: #F3E58A;
+  --accent: color-mix(in oklab, var(--hue) 88%, black);
+  --accent-quiet: color-mix(in oklab, var(--hue) 42%, #FFFFFF);
+  --shadow-paper: 0 1px 2px rgb(0 0 0 / 5%), 0 8px 24px rgb(0 0 0 / 8%);
+  --shadow-glass: 0 8px 28px rgb(0 0 0 / 9%);
+  --shadow-panel: 0 10px 40px rgb(0 0 0 / 12%);
+  --shadow-folder: drop-shadow(0 6px 14px rgb(0 0 0 / 8%));
+  --radius-panel: 28px;
+  --radius-dialog: 20px;
+  --radius-card: 14px;
+  --radius-row: 12px;
+  --radius-code: 6px;
   --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 :root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0D0E0D;
+  --paper: #161817;
+  --folder: #1D201E;
+  --raised: #1A1C1B;
+  --ink: #F3F4F2;
+  --soft-ink: #8F9590;
+  --faint: #4A4F4B;
+  --line: #1E201E;
+  --chosen: rgb(255 255 255 / 11%);
+  --edge: rgb(255 255 255 / 8%);
+  --dim: rgb(0 0 0 / 55%);
+  --late: #F0A070;
+  --danger: #FF7F74;
+  --lit: #6D6320;
+  --accent: color-mix(in oklab, var(--hue) 56%, white);
+  --accent-quiet: color-mix(in oklab, var(--hue) 40%, #0D0E0D);
+  --shadow-paper: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 50%);
+  --shadow-glass: 0 8px 28px rgb(0 0 0 / 45%);
+  --shadow-panel: 0 10px 40px rgb(0 0 0 / 55%);
+  --shadow-folder: drop-shadow(0 6px 14px rgb(0 0 0 / 42%));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0D0E0D;
+    --paper: #161817;
+    --folder: #1D201E;
+    --raised: #1A1C1B;
+    --ink: #F3F4F2;
+    --soft-ink: #8F9590;
+    --faint: #4A4F4B;
+    --line: #1E201E;
+    --chosen: rgb(255 255 255 / 11%);
+    --edge: rgb(255 255 255 / 8%);
+    --dim: rgb(0 0 0 / 55%);
+    --late: #F0A070;
+    --danger: #FF7F74;
+    --lit: #6D6320;
+    --accent: color-mix(in oklab, var(--hue) 56%, white);
+    --accent-quiet: color-mix(in oklab, var(--hue) 40%, #0D0E0D);
+    --shadow-paper: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 50%);
+    --shadow-glass: 0 8px 28px rgb(0 0 0 / 45%);
+    --shadow-panel: 0 10px 40px rgb(0 0 0 / 55%);
+    --shadow-folder: drop-shadow(0 6px 14px rgb(0 0 0 / 42%));
+  }
+}
+@media (max-width: 760px) {
+  :root[data-theme="dark"] {
+    --ground: #000000;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #000000;
+    }
+  }
+}
+/* The default accent has values of its own; the others are mixed from their hue. */
+:root:is([data-hue="leaf"], :not([data-hue])) {
+  --accent: light-dark(#3F7A56, #9ED3B2) !important;
+  --accent-quiet: light-dark(#A9C4B3, #4C6A58) !important;
+}

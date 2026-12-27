@@ -23,20 +23,20 @@ export function h(tag, ...children) {
 }
 
 const SHAPES = {
-  leaf: '<path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14Zm0 0 7-7"/>',
-  calendar: '<path d="M4 9.5h16M8 3.5v3m8-3v3"/><rect x="4" y="5" width="16" height="15" rx="3.5"/>',
-  tasks: '<path d="m4 6.8 1.6 1.6L8.4 5M4 15.8l1.6 1.6 2.8-3.4M12.5 7H20m-7.5 9H20"/>',
-  notes: '<path d="M6.5 4h11A1.5 1.5 0 0 1 19 5.500v13a1.5 1.5 0 0 1-1.5 1.500h-11A1.5 1.5 0 0 1 5 18.500v-13A1.5 1.5 0 0 1 6.5 4Zm2.5 5h6m-6 4h4"/>',
-  folder: '<path d="M3.5 7.500a2 2 0 0 1 2-2h3.600l2 2.300h7.400a2 2 0 0 1 2 2v7.200a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
-  search: '<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/>',
+  leaf: '<path d="M5 19c0-9 5-14 14.5-14C20 14 15 19.5 8 18.5M5 20.5c1-4 4-7.5 8.5-9.5"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="3.5"/><path d="M4 10h16M8.5 3v3.5M15.5 3v3.5"/>',
+  tasks: '<circle cx="12" cy="12" r="8.2"/><path d="m8.5 12.3 2.5 2.5 4.7-5.2"/>',
+  notes: '<path d="M7 3.8h7L19 8.8V17a3.2 3.2 0 0 1-3.2 3.2H7A3 3 0 0 1 4.8 17V6.8a3 3 0 0 1 3-3ZM8.5 12h7M8.5 15.8h4.5"/>',
+  search: '<circle cx="11" cy="11" r="6.3"/><path d="m16 16 4 4"/>',
   settings: '<path d="M4 8h9m5 0h2M4 16h2m5 0h9"/><circle cx="15.5" cy="8" r="2.5"/><circle cx="8.5" cy="16" r="2.5"/>',
-  plus: '<path d="M12 5.500v13M5.5 12h13"/>',
-  more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.6"/>',
-  back: '<path d="m14 6-6 6 6 6"/>',
-  forward: '<path d="m10 6 6 6-6 6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.4"/>',
+  back: '<path d="m14.5 6-6 6 6 6"/>',
+  forward: '<path d="m9.5 6 6 6-6 6"/>',
   down: '<path d="m6 10 6 6 6-6"/>',
-  close: '<path d="m7 7 10 10M17 7 7 17"/>',
-  pen: '<path d="m5 19 .8-3.800L15.9 5.100a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.300L8.8 18.200Z"/>',
+  send: '<path d="M12 19V5M6 11l6-6 6 6" stroke-width="1.8"/>',
+  hash: '<path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16"/>',
+  expand: '<path d="M13.5 5H19v5.5M10.5 19H5v-5.5M19 5l-6 6M5 19l6-6"/>',
 };
 
 export function icon(name) {
