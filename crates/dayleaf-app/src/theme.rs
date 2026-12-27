@@ -456,7 +456,6 @@ pub const R_CHIP: Corners = Corners::all(12.0);
 /// Calendar day highlight corner radius.
 pub const R_DAYCARD: Corners = Corners::all(12.0);
 /// Small checkbox / mark corner radius.
-pub const R_BOX: Corners = Corners::all(6.0);
 /// Folder card corner radius.
 pub const R_FOLDER: Corners = Corners::all(14.0);
 /// Small badge corner radius.

@@ -5,7 +5,7 @@ use dayleaf_theme::Accent;
 
 use super::snap_rect;
 use crate::icons::{self, UiIcon};
-use crate::theme::{Palette, R_BOX, R_CHIP};
+use crate::theme::{Palette, R_CHIP};
 
 /// Visual state for interactive tiles, chips, and buttons.
 #[derive(Debug, Clone, Copy, Default)]

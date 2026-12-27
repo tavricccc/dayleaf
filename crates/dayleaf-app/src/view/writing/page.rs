@@ -7,7 +7,6 @@ use crate::app::App;
 use crate::icons::{self, Direction, UiIcon};
 pub(crate) use crate::layout::page::*;
 use crate::theme::RADIUS_ROW;
-use crate::view::writing::tiles::{draw_chip, measure_chip};
 
 /// Draw the minimal hero header: a large thin 76px number with two stacked 16px lines at its foot.
 /// Line 1 is drawn in `ink`, line 2 in `soft ink`. Returns the right edge of the header block.
