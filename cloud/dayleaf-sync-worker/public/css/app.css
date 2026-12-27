@@ -818,7 +818,7 @@ dialog :is(input, select) {
   border-bottom: 1px solid var(--line);
 }
 .segments { display: flex; gap: 4px; }
-.hues { display: flex; flex-wrap: wrap; gap: 8px 7px; justify-content: flex-end; }
+.hues { display: flex; flex-wrap: wrap; gap: 8px 5px; justify-content: flex-end; }
 .hues button { width: 24px; height: 24px; border-radius: 50%; background: var(--c); }
 .hues button[aria-pressed="true"] { outline: 2px solid var(--c); outline-offset: 2px; }
 .setting > :first-child { flex: none; }
