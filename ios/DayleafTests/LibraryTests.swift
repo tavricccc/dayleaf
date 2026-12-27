@@ -544,7 +544,7 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(expected.count, Hue.allCases.count)
         for (hue, light, dark) in expected {
             for (isDark, colors) in [(false, light), (true, dark)] {
-                let accent = Accent.of(hue, dark: isDark)
+                let accent = Accent.palette(hue, dark: isDark)
                 XCTAssertEqual(
                     [accent.fill, accent.onFill, accent.soft, accent.text].map(\.hex), colors, "\(hue) dark: \(isDark)")
             }

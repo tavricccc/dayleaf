@@ -47,12 +47,12 @@ enum Hue: Int, CaseIterable, Identifiable, Decodable {
 struct Accent: Equatable {
     /// Checked boxes, the caret, the shown day and the main button.
     let fill: UIColor
-    /// Text and check marks on `fill`: always the paper.
-    let onFill: UIColor
+    /// Text and check marks on `fill`.
+    private(set) var onFill: UIColor
     /// Behind a chosen item, a written day or a chip.
     let soft: UIColor
     /// Text and icons on `soft`, and links.
-    let text: UIColor
+    private(set) var text: UIColor
     /// Lines of the days that were written on.
     let quiet: UIColor
 
@@ -77,7 +77,24 @@ struct Accent: Equatable {
         all[1][hue] = Accent(hue, dark: true)
     }
 
-    static func of(_ hue: Hue, dark: Bool) -> Accent { all[dark ? 1 : 0][hue]! }
+    /// Keep the shared palette intact and resolve foregrounds once for the pairs used on iOS.
+    static func palette(_ hue: Hue, dark: Bool) -> Accent { all[dark ? 1 : 0][hue]! }
+
+    private static let readable: [[Hue: Accent]] = all.enumerated().map { index, colors in
+        colors.mapValues { original in
+            var result = original
+            if original.onFill.contrast(to: original.fill) < 4.5 {
+                result.onFill = .black
+            }
+            let ink: UIColor = index == 0 ? .black : .white
+            for step in 1...20 where result.text.contrast(to: original.soft) < 6.1 {
+                result.text = original.text.mixed(with: ink, share: 1 - CGFloat(step) / 20)
+            }
+            return result
+        }
+    }
+
+    static func of(_ hue: Hue, dark: Bool) -> Accent { readable[dark ? 1 : 0][hue]! }
 }
 
 extension UIColor {
