@@ -112,6 +112,13 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
         });
         hits.days.push((cell.intersect(area), day));
     }
+    if !narrow {
+        let row_w = (cell_w * 7.0 - gap).max(0.0);
+        for row in 0..weeks {
+            let line_y = grid_top + row as f32 * (cell_h + gap) + cell_h;
+            frame.rect(Rect::new(left, line_y, row_w, 1.0), app.palette.border);
+        }
+    }
     if let Some(day) = chosen {
         let y = grid_top + weeks as f32 * (cell_h + gap) + 8.0;
         draw_chosen(app, frame, area, y, day, today, due.get(&day), &mut hits);
@@ -119,14 +126,13 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     app.writing.calendar.hits = hits;
 }
 
-/// Minimal day cell: no filled box, just a light hairline at the bottom of each row.
+/// Minimal day cell: no filled box; row hairlines are drawn once across the full width.
 fn draw_leaf(app: &App, frame: &mut Frame<'_>, cell: Rect, _day: DateKey) {
     let p = &app.palette;
     let mouse = app.page_mouse();
     if cell.contains(mouse.0, mouse.1) {
         frame.rounded(cell, p.ink_wash(), R_DAYCARD);
     }
-    frame.rect(Rect::new(cell.x, cell.bottom(), cell.w, 1.0), p.border);
 }
 
 fn draw_day(
@@ -281,25 +287,17 @@ fn draw_chosen(
         return;
     }
     let mouse = app.page_mouse();
+    frame.rect(Rect::new(card.x, y, card.w, 1.0), p.border);
     if card.contains(mouse.0, mouse.1) {
         frame.rounded(card, p.ink_wash(), R_CARD);
     }
     let x = card.x + 12.0;
-    bold_text(
-        frame,
-        TEXT,
-        x,
-        y + 26.0,
-        &day.title_zh_tw(today),
-        p.text,
-        card,
-    );
     let excerpt = app.writing.index.day_excerpt(day).replace('\n', " ");
     if excerpt.is_empty() {
-        draw_none(app, frame, x, y + 27.0, t!("writing-day-unwritten"), card);
+        draw_none(app, frame, x, y + 12.0, t!("writing-day-unwritten"), card);
     } else {
         let text = truncate_to_width(frame, FontKind::Ui, TEXT, &excerpt, card.w - 24.0);
-        frame.text(FontKind::Ui, TEXT, x, y + 50.0, &text, p.text_muted, card);
+        frame.text(FontKind::Ui, TEXT, x, y + 34.0, &text, p.text_muted, card);
     }
     hits.chosen = card;
     let rows = TodoRows {
