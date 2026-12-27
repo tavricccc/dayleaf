@@ -88,15 +88,15 @@ struct LibraryView: View {
     }
 
     private var cards: some View {
-        let columns = [
-            GridItem(.adaptive(minimum: desk.isWide ? 210 : 150, maximum: desk.isWide ? 300 : 260), spacing: 12)
-        ]
+        let columns = desk.isWide
+            ? [GridItem(.adaptive(minimum: 170, maximum: 220), spacing: 16)]
+            : Array(repeating: GridItem(.flexible(), spacing: 14), count: 2)
         let (folders, notes) = (folders, notes)
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 syncProblem
-                if !folders.isEmpty { chips(folders) }
-                LazyVGrid(columns: columns, spacing: 12) {
+                LazyVGrid(columns: columns, spacing: 18) {
+                    ForEach(folders, id: \.self) { folderCard($0).transition(appearing) }
                     ForEach(notes) { noteCard($0).transition(appearing) }
                 }
                 if isRoot, library.isLoaded, !library.localFiles.isEmpty { localFiles }
@@ -113,27 +113,20 @@ struct LibraryView: View {
         .refreshes(isRoot) { await refresh() }
     }
 
-    private func chips(_ folders: [String]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) { ForEach(folders, id: \.self) { folderChip($0).transition(appearing) } }
-                .padding(.horizontal, PageMetrics.padding)
-        }
-        .padding(.horizontal, -PageMetrics.padding)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("folders")
-    }
-
-    private func folderChip(_ path: String) -> some View {
-        let count = library.notes(below: path).count(where: \.isOwn)
+    private func folderCard(_ path: String) -> some View {
+        let inside = library.notes(below: path).filter(\.isOwn)
+        let count = inside.count
         let name = (path as NSString).lastPathComponent
         return Button { tap(path) { library.folder = path } } label: {
-            FolderChip(
-                name: name, symbol: library.icon(of: path).symbol, count: count,
-                isChosen: selection?.contains(path), isTarget: dropTarget == path)
+            Color.clear
         }
-        .buttonStyle(PressStyle())
-        .lifts(.row)
-        .contentShape(.contextMenuPreview, Leaf.row)
+        .buttonStyle(FolderButtonStyle { isPressed in
+            FolderCard(
+                name: name, notes: inside, count: count, icon: library.icon(of: path),
+                isOpen: isPressed, isChosen: selection?.contains(path), isTarget: dropTarget == path,
+                path: path, zoom: zoom)
+        })
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contextMenu {
             if !isSelecting { FolderActions(path: path, dialogs: $dialogs) { selectButton(path) } }
         }
