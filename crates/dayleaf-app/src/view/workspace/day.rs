@@ -113,17 +113,20 @@ fn draw_panel(
     }
     let p = app.palette;
     // Same ground with a single hairline: horizontal when stacked (narrow), vertical on wide.
-    if panel.x <= app.layout.editor.x + 1.0 {
-        frame.rect(
-            Rect::new(panel.x + 20.0, panel.y, (panel.w - 40.0).max(0.0), 1.0),
-            p.border,
-        );
+    let stacked = panel.y > app.layout.editor.y + 1.0;
+    let (x, w) = if stacked {
+        let side = margin(app.layout.day_header);
+        let left = app.layout.day_header.x + side;
+        let width = (app.layout.day_header.w - side * 2.0).max(0.0);
+        frame.rect(Rect::new(left, panel.y, width, 1.0), p.border);
+        (left, width)
     } else {
         frame.rect(
             Rect::new(panel.x, panel.y + 8.0, 1.0, (panel.h - 16.0).max(0.0)),
             p.border,
         );
-    }
+        (panel.x + 28.0, panel.w - 48.0)
+    };
     let list = Rect::new(
         panel.x,
         panel.y + 4.0,
@@ -131,7 +134,6 @@ fn draw_panel(
         (panel.bottom() - 4.0 - panel.y).max(0.0),
     );
     let scroll = app.writing.day.panel_scroll;
-    let (x, w) = (panel.x + 28.0, panel.w - 48.0);
     let mut y = list.y + 12.0 - scroll;
     let thoughts = app.writing.index.thoughts_on(day).to_vec();
     let todos = app.day_todos(day, today);
