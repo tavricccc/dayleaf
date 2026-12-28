@@ -20,7 +20,6 @@ struct DayTitle: View {
     let day: Date
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
-    @Environment(\.theme) private var theme
     @Binding var month: Date?
 
     var body: some View {
