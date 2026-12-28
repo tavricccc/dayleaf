@@ -20,6 +20,7 @@ struct DayTitle: View {
     let day: Date
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
+    @Environment(\.theme) private var theme
     @Binding var month: Date?
 
     var body: some View {
@@ -29,7 +30,17 @@ struct DayTitle: View {
                 withAnimation(.quick) { month = month == nil ? Day.startOfMonth(of: day) : nil }
             } label: {
                 HStack(spacing: 5) {
-                    HeadTitle(name: Day.name(of: day), detail: Day.weekday(of: day))
+                    ViewThatFits(in: .horizontal) {
+                        HeadTitle(name: Day.name(of: day), detail: Day.weekday(of: day))
+                            .fixedSize(horizontal: true, vertical: false)
+                        HeadTitle(name: Day.name(of: day))
+                            .fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(Day.year(of: day)).interfaceFont(12, style: .caption)
+                            Text(Day.name(of: day, now: day)).interfaceFont(18, bold: true)
+                        }
+                        .foregroundStyle(theme.text.color)
+                    }
                     Image(systemName: "chevron.down").font(.caption)
                         .rotationEffect(.degrees(month == nil ? 0 : 180))
                 }

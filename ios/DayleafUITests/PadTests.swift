@@ -243,7 +243,7 @@ final class PadTests: FlowTestCase {
         press(",", .command) { self.app.navigationBars["設定"].exists }
         app.navigationBars["設定"].buttons["完成"].tap()
         settle()
-        press("d", .option) { self.app.buttons["還圖書館的書"].exists }
+        press("d", .option) { self.part("week").exists }
         settle()
         capture("342-diary")
     }
