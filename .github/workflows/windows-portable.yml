@@ -1,7 +1,5 @@
 name: Windows portable
 on:
-  push:
-    branches: [feat/windows-home]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,18 +17,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.99.1"
-          components: rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-      - name: Format desktop sources
-        run: |
-          cargo fmt -p dayleaf-app -p dayleaf-markdown
-          git diff --output=desktop-format.patch -- crates/dayleaf-app crates/dayleaf-markdown
-      - uses: actions/upload-artifact@v7
-        with:
-          name: desktop-format
-          path: desktop-format.patch
       - name: Check task dates and diary inheritance
         run: cargo test --locked --release -p dayleaf-markdown --lib -- task_words::tests todos::tests::tasks_tags_dates_and_diary_inheritance_match_ios
       - name: Build Windows x64
