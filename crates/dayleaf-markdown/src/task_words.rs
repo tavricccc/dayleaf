@@ -1,6 +1,4 @@
 //! Reads dates and tags out of what someone types, and writes dates the way people say them.
-//!
-//! The same rules as `cloud/dayleaf-sync-worker/public/js/words.mjs`.
 
 use crate::daily::DateKey;
 use crate::todos::is_valid_tag;
@@ -18,8 +16,8 @@ pub struct TaskWords {
 
 /// Reads `交作業 明天 #學校` as `交作業`, tomorrow, `學校`.
 ///
-/// A date counts at the start or the end only, so that a word in the middle of a sentence stays
-/// one, and only while something else is left to do.
+/// Named dates are read at the edges. A slash date can also be inside the title,
+/// or stand alone while the user is still composing the task.
 pub fn read_task(text: &str, today: DateKey) -> TaskWords {
     let mut tags: Vec<String> = Vec::new();
     let mut words: Vec<&str> = Vec::new();

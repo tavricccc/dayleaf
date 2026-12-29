@@ -39,7 +39,7 @@ pub(super) fn draw_home(app: &mut App, frame: &mut Frame<'_>) {
     let mut hits = DayViewHits::default();
     let p = app.palette;
     frame.rect(area, p.editor_bg);
-    let header = header_height(area.w) + 40.0 + app.writing.day.extra_height(area.h);
+    let header = header_height(area.w) + 40.0 + app.writing.day.extra_height(day, area.w, area.h);
     let head = Rect::new(area.x, area.y, area.w, header);
     draw_header(app, frame, head, day, &mut hits);
     let list = Rect::new(area.x, head.bottom(), area.w, (area.h - header).max(0.0));
@@ -92,7 +92,7 @@ fn draw_header(app: &App, frame: &mut Frame<'_>, area: Rect, day: DateKey, hits:
             day.day as usize,
             (i64::from(day.year) * 12 + i64::from(day.month)) * 31 + i64::from(day.day),
         ),
-        &format!("{}月", day.month),
+        &day.month_zh_tw(today),
         day.weekday_zh_tw(),
     );
     let mut tools = HeadTools::new(area);
@@ -134,25 +134,30 @@ fn draw_header(app: &App, frame: &mut Frame<'_>, area: Rect, day: DateKey, hits:
     let weeks = (first.weekday_sun0()
         + dayleaf_markdown::daily::days_in_month(day.year, day.month))
     .div_ceil(7);
-    let pitch = if extra > 0.0 {
-        ((grid.h / weeks as f32).max(25.0)).min(h)
-    } else {
-        h
-    };
-    let start_y = top - (row as f32 * pitch - extra * row as f32 / (weeks - 1) as f32).max(0.0);
+    // Keep the selected week in place as the rows above and below it are revealed.
+    let expansion = state.expansion();
+    let pitch = (grid.h - (1.0 - expansion) * h) / weeks as f32 + (1.0 - expansion) * h;
+    let start_y = top - row as f32 * h * (1.0 - expansion);
+    let sunday = first.week(0)[0];
     frame.within(grid, |frame| {
         for r in 0..weeks {
             let y = start_y + r as f32 * pitch;
             if y >= grid.bottom() || y + pitch <= top {
                 continue;
             }
-            for col in -7..14 {
+            for col in -7_i32..14 {
                 let cell = Rect::new(grid.x + col as f32 * cell_w + shift, y, cell_w, pitch);
                 let clip = cell.intersect(grid);
                 if clip.w <= 0.0 || clip.h <= 0.0 {
                     continue;
                 }
-                let d = first.week(0)[0].add_days(i64::from(r) * 7 + i64::from(col));
+                let d = if state.expanded && !(0..7).contains(&col) {
+                    let other = if col < 0 { first.add_days(-1) } else { first.add_days(32) };
+                    other.start_of_month().week(0)[0]
+                        .add_days(i64::from(r) * 7 + i64::from(col.rem_euclid(7)))
+                } else {
+                    sunday.add_days(i64::from(r) * 7 + i64::from(col))
+                };
                 let selected = d == day;
                 if selected || cell.contains(mouse.0, mouse.1) {
                     frame.rect_clipped(

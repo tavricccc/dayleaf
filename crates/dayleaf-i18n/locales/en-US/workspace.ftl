@@ -688,3 +688,7 @@ writing-diary = Diary
 writing-folder = Folder
 writing-folder-prompt = Folder name
 writing-task-prompt = Add a task, e.g. Submit report 1/21
+writing-note-unit = notes
+writing-thoughts = Jot
+writing-thought-prompt = Capture a thought
+writing-note-prompt = Write a title or note

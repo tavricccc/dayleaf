@@ -238,7 +238,7 @@ fn draw_transition(app: &mut App, frame: &mut Frame<'_>, area: Rect, root: Optio
                 style.scale,
                 style.radius,
                 style.opacity,
-                area,
+                Rect::new(area.x, grid.body.y, area.w, grid.body.h),
             );
         }
     }
@@ -401,26 +401,14 @@ fn draw_head(
         .filter(|folder| Some(*folder) != root)
         .and_then(Path::parent);
     let Some(parent) = parent else {
-        let count = app
-            .library
-            .cards
-            .iter()
-            .filter(|card| {
-                matches!(
-                    card.content,
-                    CardContent::Note(_) | CardContent::PendingNote
-                )
-            })
-            .count();
-        let line1 = home();
-        let line2 = "";
+        let count = app.writing.index.note_count;
         draw_hero_header(
             app,
             frame,
             area,
             (NumberPlace::Notes, count, count as i64),
-            &line1,
-            line2,
+            t!("writing-note-unit"),
+            "",
         );
         let _ = (left, right, TITLE);
         return;

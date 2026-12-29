@@ -361,10 +361,11 @@ fn draw_panel(
     // 1. Input field.
     hits.field = parts.field;
     let placeholder = match mode {
-        CaptureMode::Thoughts => "記下一個念頭…",
+        CaptureMode::Thoughts => t!("writing-thought-prompt"),
         CaptureMode::Task => t!("writing-task-prompt"),
         CaptureMode::Folder => t!("writing-folder-prompt"),
-        CaptureMode::Note => "開始寫一篇新筆記…",
+        CaptureMode::Note if app.capture_in_diary() => t!("writing-diary-hint"),
+        CaptureMode::Note => t!("writing-note-prompt"),
     };
     let accents = if mode == CaptureMode::Task {
         dayleaf_markdown::task_words::task_accent_ranges(input.text(), local_today())
@@ -482,7 +483,11 @@ fn draw_panel(
             dayleaf_render::Color::hex(0x000000).alpha(0.06)
         };
         for (i, m) in CaptureMode::ALL.iter().copied().enumerate() {
-            let title = m.title_zh_tw();
+            let title = if m == CaptureMode::Note && app.capture_in_diary() {
+                t!("writing-diary")
+            } else {
+                m.title()
+            };
             let selected = mode == m;
             let w = (frame.measure(FontKind::Ui, 14.0, title) + 20.0).min((panel.w - 40.0) / 4.0);
             let r = Rect::new(mx, bar_y + 4.0, w, 34.0);
@@ -554,7 +559,7 @@ fn draw_panel(
         rx -= 38.0;
 
         let day_btn = Rect::new(rx, bar_y + 3.0, 32.0, 32.0);
-        let day_on = app.writing.capture.task_day().is_some();
+        let day_on = app.writing.capture.day.is_some() || dayleaf_markdown::task_words::read_task(input.text(), local_today()).day.is_some() && !app.writing.capture.manual_day;
         let day_choosing = choosing == Some(CaptureChoice::Day);
         if day_choosing {
             frame.rect_clipped(day_btn, accent.soft, crate::theme::R_CHIP, panel);

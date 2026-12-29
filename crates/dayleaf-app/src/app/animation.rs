@@ -356,7 +356,12 @@ impl App {
             self.writing.page_motion = None;
         }
         settle(&mut self.writing.tick, |tick| tick.1);
+        let resize_diary = self.layout.day_header.h > 0.0
+            && self.writing.day.motion.is_some_and(|(_, dy, _)| dy != 0.0);
         settle(&mut self.writing.day.motion, |motion| motion.2);
+        if resize_diary {
+            self.relayout();
+        }
         self.library.settle_animations();
         settle(&mut self.panels.global.field_motion, |m| m.2);
         settle(&mut self.panels.global.motion, |m| m.clock);

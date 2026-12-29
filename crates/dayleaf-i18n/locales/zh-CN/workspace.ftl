@@ -569,3 +569,7 @@ writing-diary = 日记
 writing-folder = 文件夹
 writing-folder-prompt = 输入文件夹名称
 writing-task-prompt = 输入待办，例如 1/21 交报告
+writing-note-unit = 篇笔记
+writing-thoughts = 随手记
+writing-thought-prompt = 记下此刻的想法
+writing-note-prompt = 写下标题或内容

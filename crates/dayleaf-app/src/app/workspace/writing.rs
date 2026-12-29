@@ -206,7 +206,7 @@ impl FolderIcon {
             Self::Shopping => UiIcon::ShoppingCart,
             Self::Money => UiIcon::BankCard,
             Self::Sport => UiIcon::Fitness,
-            Self::Nature => UiIcon::Leaf,
+            Self::Nature => UiIcon::Mountain,
         }
     }
 }
@@ -328,6 +328,7 @@ pub(crate) struct DayViewState {
     pub expanded: bool,
     pub drag: Option<(f32, f32, DateKey)>,
     pub shift: f32,
+    pub wheel_distance: f32,
     pub reveal: f32,
     pub motion: Option<(f32, f32, crate::app::animation::Clock)>,
     pub panel_scroll: f32,
@@ -338,12 +339,20 @@ pub(crate) struct DayViewState {
 }
 
 impl DayViewState {
-    pub(crate) fn extra_height(&self, height: f32) -> f32 {
+    pub(crate) fn expansion(&self) -> f32 {
         let fraction = self.reveal
             + self
                 .motion
                 .map_or(0.0, |(_, dy, clock)| dy * (1.0 - clock.progress()));
-        fraction.clamp(0.0, 1.0) * (height - 290.0).clamp(100.0, 260.0)
+        fraction.clamp(0.0, 1.0)
+    }
+
+    pub(crate) fn extra_height(&self, day: DateKey, width: f32, height: f32) -> f32 {
+        let first = day.start_of_month();
+        let weeks = (first.weekday_sun0() + dayleaf_markdown::daily::days_in_month(day.year, day.month)).div_ceil(7);
+        let row = crate::layout::page::week_height(width);
+        let full = (row * weeks as f32).min((height - 250.0).max(weeks as f32 * 24.0));
+        self.expansion() * (full - row).max(0.0)
     }
 }
 
@@ -620,6 +629,7 @@ impl App {
     }
 
     pub(crate) fn show_day_tasks(&mut self, date: DateKey) {
+        let entering = !self.home_shown();
         self.commit_inline_task_edit();
         self.writing.area = WritingArea::Today;
         self.writing.area_active = true;
@@ -627,7 +637,9 @@ impl App {
         self.writing.day.panel_scroll = 0.0;
         self.writing.day.ticked.clear();
         self.focus = Focus::Editor;
-        self.refresh_writing_index();
+        if entering || self.writing.index.revision == 0 {
+            self.refresh_writing_index();
+        }
         self.relayout();
         self.request_redraw();
     }
@@ -704,11 +716,14 @@ impl App {
     /// Go to one of the four places.
     pub(crate) fn go_writing_area(&mut self, area: WritingArea) {
         self.commit_inline_task_edit();
-        self.writing.area = area;
+        if area != WritingArea::Today {
+            self.writing.area = area;
+        }
         match area {
             WritingArea::Today => self.show_day_tasks(local_today()),
             WritingArea::Notes => {
                 self.writing.area_active = false;
+                self.refresh_writing_index();
                 if self.library_root().is_some() {
                     self.browse_library();
                 }
@@ -785,6 +800,11 @@ impl App {
 
     /// Step the active daily page backward or forward by `delta` days.
     pub(crate) fn step_active_day(&mut self, delta: i64) {
+        if self.home_shown() {
+            let current = self.writing.day.selected.unwrap_or_else(local_today);
+            self.show_day_tasks(current.add_days(delta));
+            return;
+        }
         let current = active_diary_day(self).unwrap_or_else(local_today);
         self.open_day(current.add_days(delta), false);
     }
@@ -800,6 +820,7 @@ impl App {
         let next = append_blocks(&existing, &entry);
         let snap = write_with_undo(&abs, &fmt.encode(&next)).ok()?;
         self.refresh_writing_index();
+        self.relayout();
         Some(WritingUndo { files: vec![snap] })
     }
 

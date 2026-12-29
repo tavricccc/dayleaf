@@ -276,6 +276,13 @@ impl App {
     fn click_capture(&mut self, x: f32, y: f32) {
         let hits = self.writing.capture.hits.clone();
 
+        // A shortcut under the picker should respond on the first click.
+        if self.writing.capture.day_picker.is_some()
+            && !hits.day_picker.bounds.contains(x, y)
+            && hits.day_chips.iter().any(|(r, _)| r.contains(x, y))
+        {
+            self.writing.capture.day_picker = None;
+        }
         // DayPicker popover over the panel.
         match press_day_picker(&mut self.writing.capture.day_picker, &hits.day_picker, x, y) {
             PickerPress::Closed => {}
@@ -331,10 +338,8 @@ impl App {
         }
         if hits.day_toggle.w > 0.0 && hits.day_toggle.contains(x, y) {
             self.writing.capture.new_tag_input = None;
-            self.writing.capture.choosing = match self.writing.capture.choosing {
-                Some(CaptureChoice::Day) => None,
-                _ => Some(CaptureChoice::Day),
-            };
+            self.writing.capture.choosing = Some(CaptureChoice::Day);
+            self.open_capture_day_picker();
             self.request_redraw();
             return;
         }
@@ -530,17 +535,35 @@ impl App {
 
     fn expand_week(&mut self, expanded: bool) {
         let value = if expanded { 1.0 } else { 0.0 };
-        let delta = self.writing.day.reveal - value;
+        let delta = self.writing.day.expansion() - value;
         self.writing.day.expanded = expanded;
         self.writing.day.reveal = value;
-        self.writing.day.motion = if self.home_shown() {
-            self.clock(std::time::Duration::from_millis(190))
-                .map(|clock| (0.0, delta, clock))
-        } else {
-            None
-        };
+        self.writing.day.motion = self.clock(std::time::Duration::from_millis(190))
+            .map(|clock| (0.0, delta, clock));
         self.relayout();
         self.request_redraw();
+    }
+
+    pub(in crate::app) fn wheel_week(&mut self, dx: f32, fresh: bool) -> bool {
+        let (x, y) = self.pointer.mouse;
+        if self.writing.capture.open || self.writing_covered(x, y)
+            || !(self.home_shown() || self.layout.day_header.contains(x, y))
+            || !self.writing.day.hits.week_days.iter().any(|(r, _)| r.contains(x, y))
+        {
+            return false;
+        }
+        let distance = &mut self.writing.day.wheel_distance;
+        if fresh {
+            *distance = 0.0;
+        }
+        if distance.abs() < 36.0 {
+            *distance += dx;
+            if distance.abs() >= 36.0 {
+                let by = if *distance > 0.0 { -1 } else { 1 };
+                self.step_week(by);
+            }
+        }
+        true
     }
 
     fn step_week(&mut self, by: i64) {
@@ -637,6 +660,7 @@ impl App {
         } else if hits.back_to_today.contains(x, y) {
             self.select_day(local_today());
         } else if let Some(&(_, day)) = hits.week_days.iter().find(|(r, _)| r.contains(x, y)) {
+            self.writing.day.reveal = self.writing.day.expansion();
             self.writing.day.motion = None;
             self.writing.day.drag = Some((x, y, day));
         } else if let Some((_, url)) = hits.links.iter().find(|(r, _)| r.contains(x, y)) {

@@ -26,6 +26,8 @@ pub(crate) struct WritingIndex {
     pub due_today_count: usize,
     /// The notes changed last, newest first; days and the inbox have places of their own.
     pub recent: Vec<PathBuf>,
+    /// Notes across all folders, excluding diary entries, templates and the inbox.
+    pub note_count: usize,
     /// Whether `待辦.md` exists in the workspace root.
     pub has_inbox: bool,
     /// Monotonic revision bumped after every scan.
@@ -135,6 +137,7 @@ impl WritingIndex {
         self.due_today_count = due_today_count;
         self.has_inbox = has_inbox;
         recent.sort_by(|a, b| b.cmp(a));
+        self.note_count = recent.len();
         recent.truncate(RECENT);
         self.recent = recent.into_iter().map(|(_, path)| path).collect();
         self.revision = self.revision.wrapping_add(1);

@@ -33,9 +33,9 @@ pub(crate) enum CaptureMode {
 impl CaptureMode {
     pub(crate) const ALL: [Self; 4] = [Self::Thoughts, Self::Task, Self::Note, Self::Folder];
 
-    pub fn title_zh_tw(self) -> &'static str {
+    pub fn title(self) -> &'static str {
         match self {
-            Self::Thoughts => "隨手記",
+            Self::Thoughts => t!("writing-thoughts"),
             Self::Task => t!("writing-area-tasks"),
             Self::Note => t!("writing-area-notes"),
             Self::Folder => t!("writing-folder"),
@@ -231,7 +231,7 @@ impl App {
             let text = self.writing.capture.input.text().to_owned();
             self.writing.capture.input = TextField::with_text(&text, true);
         }
-        self.writing.capture.mode = mode.unwrap_or(if self.tasks_shown() || self.home_shown() {
+        let target = mode.unwrap_or(if self.tasks_shown() || self.home_shown() {
             CaptureMode::Task
         } else if self.calendar_shown() {
             CaptureMode::Thoughts
@@ -240,6 +240,7 @@ impl App {
         } else {
             CaptureMode::Thoughts
         });
+        self.set_capture_mode(target);
         self.writing.capture.thought_day = if self.home_shown() {
             self.writing.day.selected
         } else if self.calendar_shown() {
@@ -383,7 +384,6 @@ impl App {
         let mode = self.writing.capture.mode;
         let in_diary = self.capture_in_diary();
         let thought_day = self.writing.capture.thought_day;
-        let tags = self.writing.capture.tags.clone();
         let day = self.writing.capture.task_day();
 
         let undo: Option<WritingUndo> = match mode {
@@ -391,7 +391,7 @@ impl App {
             CaptureMode::Task => {
                 let today = local_today();
                 let parsed = dayleaf_markdown::task_words::read_task(&text, today);
-                let mut merged_tags = tags;
+                let mut merged_tags = self.writing.capture.tags.clone();
                 for tag in parsed.tags {
                     if !merged_tags.contains(&tag) {
                         merged_tags.push(tag);
@@ -478,6 +478,7 @@ impl App {
         let snap = write_with_undo(&abs, &fmt.encode(&next)).ok()?;
         self.reload_open_file_if_clean(&abs);
         self.refresh_writing_index();
+        self.refresh_library();
         Some(WritingUndo { files: vec![snap] })
     }
 

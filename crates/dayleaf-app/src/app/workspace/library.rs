@@ -807,6 +807,14 @@ impl App {
                         .map(|snapshot| ScanUpdate::Complete(Ok(snapshot)))
                     }
                 }
+                (Some(root), Err(error))
+                    if error.kind() == io::ErrorKind::NotFound
+                        && folder == root.join(dayleaf_markdown::daily::DayPart::Diary.folder()) =>
+                {
+                    let mut snapshot = Snapshot::default();
+                    snapshot.cards.extend(today_diary_card_if_needed(&root, &folder, &[]));
+                    Ok(ScanUpdate::Complete(Ok(snapshot)))
+                }
                 (_, Err(error)) => Err(error),
                 _ => Err(io::Error::from(io::ErrorKind::PermissionDenied)),
             };
@@ -972,7 +980,11 @@ fn scan_entry(
         Card {
             path: entry.path,
             name: entry.name,
-            content: CardContent::Folder(entries.map(|entries| entries.len())),
+            content: CardContent::Folder(entries.map(|entries| {
+                entries.iter().filter(|item| {
+                    item.kind == EntryKind::File && !item.symlink && is_note(&item.path)
+                }).count()
+            })),
             modified: None,
             inside,
         }
@@ -985,6 +997,25 @@ fn scan_entry(
         attachments.insert(path.to_path_buf(), Arc::new(preview));
     }
     card
+}
+
+/// The diary can be browsed before the first entry exists on disk.
+fn first_diary_card(root: &Path, folder: &Path, existing: &[DirEntry]) -> Option<Card> {
+    if root != folder {
+        return today_diary_card_if_needed(root, folder, existing);
+    }
+    let name = dayleaf_markdown::daily::DayPart::Diary.folder();
+    let path = root.join(name);
+    if existing.iter().any(|entry| entry.path == path) || dayleaf_backend::fs::exists(&path) {
+        return None;
+    }
+    Some(Card {
+        path,
+        name: name.to_owned(),
+        content: CardContent::Folder(Some(0)),
+        modified: None,
+        inside: None,
+    })
 }
 
 fn today_diary_card_if_needed(root: &Path, folder: &Path, existing: &[DirEntry]) -> Option<Card> {
@@ -1018,7 +1049,7 @@ fn scan_library_progressive(
     emit: &impl Fn(ScanUpdate),
 ) -> io::Result<bool> {
     let entries = home_entries(root, folder, options)?;
-    let today_card = today_diary_card_if_needed(root, folder, &entries);
+    let today_card = first_diary_card(root, folder, &entries);
     if entries.is_empty() && today_card.is_none() {
         return Ok(false);
     }
@@ -1074,7 +1105,7 @@ fn scan_library(
     canceled: impl Fn() -> bool,
 ) -> io::Result<Snapshot> {
     let entries = home_entries(root, folder, options)?;
-    let today_card = today_diary_card_if_needed(root, folder, &entries);
+    let today_card = first_diary_card(root, folder, &entries);
     let mut snapshot = Snapshot {
         cards: Vec::with_capacity(entries.len() + usize::from(today_card.is_some())),
         attachments: HashMap::new(),

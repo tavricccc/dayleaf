@@ -224,28 +224,24 @@ impl App {
         self.layout.day_header = Rect::default();
         self.layout.day_panel = Rect::default();
         let l = &self.layout;
+        let Some(day) = crate::app::workspace::writing::active_diary_day(self) else {
+            return;
+        };
         if self.library_shown()
             || self.area_page_shown()
-            || crate::app::workspace::writing::active_diary_day(self).is_none()
             || l.editor.h < 320.0
             || l.editor.w < 260.0
         {
             return;
         }
-        let no_thoughts = crate::app::workspace::writing::active_diary_day(self)
-            .is_none_or(|day| self.writing.index.thoughts_on(day).is_empty());
+        let no_thoughts = self.writing.index.thoughts_on(day).is_empty();
         let l = &mut self.layout;
         let page = l.editor;
-        let header = header_height(page.w)
-            + 40.0
-            + self
-                .writing
-                .day
-                .extra_height(page.h)
-                .min((page.h - 310.0).max(0.0));
+        let header = header_height(page.w) + 40.0
+            + self.writing.day.extra_height(day, page.w, page.h);
         l.day_header = Rect::new(page.x, page.y, page.w, header);
         let body = Rect::new(page.x, page.y + header, page.w, page.h - header);
-        let (diary, panel) = if no_thoughts {
+        let (diary, panel) = if no_thoughts || body.h < 80.0 {
             (body, Rect::default())
         } else if page.w >= SIDE_BY_SIDE {
             let w = (page.w * 0.4).clamp(300.0, 460.0).floor();
@@ -255,7 +251,7 @@ impl App {
                 Rect::new(x, body.y, w, body.h - MARGIN),
             )
         } else {
-            let h = (body.h * 0.5).max(190.0).min(body.h - 100.0).floor();
+            let h = (body.h * 0.5).min(260.0).floor();
             let y = body.bottom() - h;
             (
                 Rect::new(body.x, body.y, body.w, body.h - h - 8.0),
