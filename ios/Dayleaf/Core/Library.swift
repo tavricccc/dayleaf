@@ -30,6 +30,8 @@ final class Library {
     private(set) var document: NoteDocument?
     /// The diary of `day`, which stands on the first screen of 今天.
     private(set) var diary: NoteDocument?
+    private(set) var showsDiary = false
+    private(set) var inDiaryFolder = false
     private(set) var day = Day.start(of: .now)
     /// `day` moves on at midnight.
     @ObservationIgnored private var followsToday = true
@@ -76,13 +78,14 @@ final class Library {
     @ObservationIgnored private var changes = 0
 
     enum Tab: String, CaseIterable {
-        case today, calendar, tasks, notes
+        case today, tasks, notes
     }
 
     /// Screens on top of the first one of a tab: the folders down to the current one, the search, and
     /// the open note.
     enum Route: Hashable {
         case folder(String)
+        case diary
         case search
         case note(UUID)
     }
@@ -109,9 +112,10 @@ final class Library {
         var document: NoteDocument?
         /// Only where it is on screen.
         var day: Date?
+        var showsDiary = false
 
         static func == (one: Place, other: Place) -> Bool {
-            one.tab == other.tab && one.day == other.day && one.folder == other.folder && one.isSearching == other.isSearching
+            one.tab == other.tab && one.showsDiary == other.showsDiary && one.day == other.day && one.folder == other.folder && one.isSearching == other.isSearching
                 && one.document === other.document && one.trail.map(\.route) == other.trail.map(\.route)
         }
     }
@@ -142,7 +146,7 @@ final class Library {
     // MARK: Screens
 
     /// What is being read or written: the open note, or the diary while nothing is on top of it.
-    var current: NoteDocument? { document ?? (tab == .today && !isSearching ? diary : nil) }
+    var current: NoteDocument? { document ?? (!isSearching && (inDiaryFolder || (tab == .today && showsDiary)) ? diary : nil) }
 
     /// All that is on some screen, also behind the one in front.
     private var openDocuments: [NoteDocument] { [document, diary].compactMap { $0 } }
@@ -162,6 +166,7 @@ final class Library {
             routes.append(.folder(path))
         }
         guard tab == self.tab else { return routes }
+        if inDiaryFolder { routes.append(.diary) }
         routes += trail.map(\.route)
         if isSearching { routes.append(.search) }
         if let document { routes.append(.note(document.id)) }
@@ -170,6 +175,7 @@ final class Library {
 
     /// Follows a step back that the user took.
     func show(_ routes: [Route]) {
+        if inDiaryFolder, !routes.contains(.diary), !close() { return }
         if let document, !routes.contains(.note(document.id)), !close() { return }
         if isSearching, !routes.contains(.search) { isSearching = false }
         trail.removeAll { !routes.contains($0.route) }
@@ -208,7 +214,7 @@ final class Library {
     var place: Place {
         Place(
             tab: tab, folder: folder, trail: trail, isSearching: isSearching, document: document,
-            day: tab == .today ? day : nil)
+            day: tab == .today || inDiaryFolder ? day : nil, showsDiary: showsDiary)
     }
 
     /// Shows a place from before, while no note is open. Returns `false` if its note is gone.
@@ -216,6 +222,8 @@ final class Library {
         place.document?.reload()
         guard place.document?.isGone != true else { return false }
         if let day = place.day { guard show(day: day) else { return false } }
+        inDiaryFolder = place.tab == .notes && place.day != nil
+        showsDiary = place.showsDiary
         tab = place.tab
         folder = place.folder
         leaveMissingFolder()
@@ -280,7 +288,7 @@ final class Library {
 
     /// Steps back from the folder on screen to one that still exists.
     private func leaveMissingFolder() {
-        while let current = folder, !folders.contains(current) {
+        while let current = folder, current != Day.Part.diary.folder, !folders.contains(current) {
             let parent = Vault.folder(of: current)
             folder = parent.isEmpty ? nil : parent
         }
@@ -332,6 +340,7 @@ final class Library {
         // A note that keeps the app from starting is not opened again the next time.
         UserDefaults.standard.removeObject(forKey: Memory.key)
         let noteDay = place.note.flatMap { Day.place(of: $0)?.date }
+        showsDiary = noteDay != nil
         // The first screen was called "home" before there was 今天, which takes its place.
         guard let stored = Tab(rawValue: place.tab) else {
             tab = .today
@@ -361,7 +370,16 @@ final class Library {
 
     func open(_ path: String?) {
         // A day is no note of its own, but a place to go to.
-        if let path, let place = Day.place(of: path) { return open(day: place.date) }
+        if let path, let place = Day.place(of: path) {
+            if place.part == .diary, tab == .notes, folder == Day.Part.diary.folder, !isSearching {
+                guard close(), show(day: place.date) else { return }
+                inDiaryFolder = true
+            } else {
+                open(day: place.date)
+                if place.part == .thoughts { showsDiary = false }
+            }
+            return
+        }
         guard path != document?.path, leave(), let path else { return }
         if let file = localFiles.first(where: { $0.id == path }) {
             attempt("找不到「\(file.name)」") { show(local: try file.resolve()) }
@@ -383,7 +401,14 @@ final class Library {
     /// Goes to a day from anywhere.
     func open(day: Date) {
         guard close(), show(day: day) else { return }
+        showsDiary = true
         (isSearching, trail, tab) = (false, [], .today)
+    }
+
+    func setDiaryVisible(_ visible: Bool) {
+        guard visible || putAwayDiary() else { return }
+        if visible { showDay() }
+        showsDiary = visible
     }
 
     /// Makes sure that there is a diary for 今天 to show.
@@ -398,7 +423,7 @@ final class Library {
     }
 
     @discardableResult
-    private func show(day date: Date) -> Bool {
+    func show(day date: Date) -> Bool {
         let path = Day.path(for: date)
         if diary?.path != path {
             guard putAwayDiary() else { return false }
@@ -478,6 +503,10 @@ final class Library {
     /// line. Returns `false` and keeps the note open if it could not be saved.
     @discardableResult
     func close() -> Bool {
+        if inDiaryFolder {
+            guard putAwayDiary() else { return false }
+            inDiaryFolder = false
+        }
         guard let document else { return true }
         guard document.save() else {
             notice = Notice(text: "無法儲存「\(document.name)」，所以先不關閉")

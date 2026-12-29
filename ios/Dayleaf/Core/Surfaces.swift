@@ -23,7 +23,7 @@ extension View {
     @ViewBuilder
     func zoomSource(_ id: String, in namespace: Namespace.ID?) -> some View {
         if #available(iOS 18.0, *), let namespace {
-            matchedTransitionSource(id: id, in: namespace) { $0.clipShape(.rect(cornerRadius: Leaf.card.small)) }
+            matchedTransitionSource(id: id, in: namespace) { $0.clipShape(.rect(cornerRadius: Leaf.card.radius)) }
         } else {
             self
         }

@@ -194,7 +194,7 @@ final class KeyboardBar: UIView, EditorBar {
         look.displayMode = .iconOnly
         look.baseBackgroundColor = theme.editorBg.ui
         look.baseForegroundColor = theme.text.ui
-        look.cornerRadius = Leaf.small.large
+        look.cornerRadius = Leaf.small.radius
         look.cornerStyle = .fixed
         let control = UIPasteControl(configuration: look)
         control.target = target

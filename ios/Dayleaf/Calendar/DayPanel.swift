@@ -9,8 +9,7 @@ struct DayPanel: View {
     var body: some View {
         let thoughts = library.thoughts(on: day)
         VStack(alignment: .leading, spacing: 0) {
-            PanelLabel("待辦")
-            DayTodos(day: day, isBesideDiary: true)
+            DayTodos(day: day)
             if !thoughts.isEmpty {
                 PanelLabel("隨手記").padding(.top, 10)
                 ForEach(thoughts) { ThoughtRow(thought: $0, day: day).transition(.opacity) }
@@ -20,26 +19,6 @@ struct DayPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("dayPanel")
-    }
-}
-
-/// The same beside the diary, with the entry line at its end.
-struct DaySide: View {
-    let day: Date
-    @Environment(Bars.self) private var bars
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        ScrollView { DayPanel(day: day).padding(8) }
-            .scrollBounceBehavior(.basedOnSize)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                EntryLine(day: day).padding(10).measured(as: .entry, in: bars)
-            }
-            .background(theme.panel, in: Leaf.panel)
-            .clipShape(Leaf.panel)
-            .padding(.trailing, 14)
-            .padding(.top, 4)
-            .padding(.bottom, 8)
     }
 }
 
@@ -61,16 +40,13 @@ struct PanelLabel: View {
 /// The tasks of a day.
 struct DayTodos: View {
     let day: Date
-    /// Those in the diary itself are left out where it is on screen.
-    var isBesideDiary = false
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
     /// Ticked off here; they stay where they are until another day is shown.
     @State private var ticked: Set<String> = []
 
     var body: some View {
-        let path = Day.path(for: day)
-        let todos = library.todos.due(on: day, keeping: ticked).filter { !isBesideDiary || $0.note != path }
+        let todos = library.todos.due(on: day, keeping: ticked)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(todos) { todo in
                 TodoRow(todo: todo, day: day) {

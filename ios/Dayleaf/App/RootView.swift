@@ -20,7 +20,7 @@ struct RootView: View {
     private var isWide: Bool { width == .regular && height == .regular }
 
     private var showsTabs: Bool {
-        guard !isWide, library.document == nil, !library.isSearching, !library.isChoosing, !capture.isOpen, !capture.isTyping
+        guard !isWide, !library.inDiaryFolder, library.document == nil, !library.isSearching, !library.isChoosing, !capture.isOpen, !capture.isTyping
         else { return false }
         guard let state = library.current?.editor.state else { return true }
         return !state.isEditing && !state.isSelecting && !state.isFinding

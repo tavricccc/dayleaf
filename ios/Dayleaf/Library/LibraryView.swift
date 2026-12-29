@@ -26,13 +26,45 @@ struct LibraryView: View {
 
     private var isRoot: Bool { folder == nil }
     private var isSelecting: Bool { selection != nil }
-    private var all: [Note] { library.notes(below: folder).filter(\.isOwn) }
-
-    /// Those of the diary have nothing to show here, unless other notes were put there.
-    private var folders: [String] {
-        library.folders(in: folder).filter { path in
-            !Day.Part.allCases.contains { $0.folder == path } || library.notes(below: path).contains(where: \.isOwn)
+    private var isDiary: Bool { folder == Day.Part.diary.folder }
+    private var todayPath: String { Day.path(for: .now) }
+    private var all: [Note] {
+        library.notes(below: folder).filter {
+            $0.isOwn || (isDiary && Day.date(of: $0.id) != nil && $0.id != todayPath)
         }
+    }
+
+    private var folders: [String] {
+        let paths = library.folders(in: folder)
+        if isRoot { return [Day.Part.diary.folder] + paths.filter { $0 != Day.Part.diary.folder } }
+        return paths.filter { path in
+            path != Day.Part.thoughts.folder || library.notes(below: path).contains(where: \.isOwn)
+        }
+    }
+
+    private func count(in path: String) -> Int {
+        library.notes(below: path).count { $0.isOwn || Day.date(of: $0.id) != nil }
+    }
+
+    private var todayButton: some View {
+        let today = library.notes.first { $0.id == todayPath }
+        return Button { library.open(todayPath) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("今天的日記", systemImage: "book.closed")
+                    .interfaceFont(16, bold: true, style: .headline)
+                    .foregroundStyle(theme.accent.text.color)
+                Text(today?.excerpt ?? "今天過得怎麼樣？")
+                    .interfaceFont(13, style: .footnote)
+                    .foregroundStyle(theme.textMuted.color)
+                    .lineLimit(listMode ? 1 : 4)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: listMode ? 72 : 164, alignment: .topLeading)
+            .background(theme.accent.soft.color, in: Leaf.card)
+            .contentShape(Leaf.card)
+        }
+        .buttonStyle(PressStyle())
+        .disabled(isSelecting)
     }
 
     /// Notes of the cards: those right here, pinned ones first.
@@ -97,6 +129,7 @@ struct LibraryView: View {
                 syncProblem
                 if !folders.isEmpty { chips(folders) }
                 LazyVGrid(columns: columns, spacing: 12) {
+                    if isDiary { todayButton }
                     ForEach(notes) { noteCard($0).transition(appearing) }
                 }
                 if isRoot, library.isLoaded, !library.localFiles.isEmpty { localFiles }
@@ -124,7 +157,7 @@ struct LibraryView: View {
     }
 
     private func folderChip(_ path: String) -> some View {
-        let count = library.notes(below: path).count(where: \.isOwn)
+        let count = count(in: path)
         let name = (path as NSString).lastPathComponent
         return Button { tap(path) { library.folder = path } } label: {
             FolderChip(
@@ -189,6 +222,7 @@ struct LibraryView: View {
 
     private var rows: some View {
         List {
+            if isDiary { todayButton.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             if !folders.isEmpty {
                 Section { ForEach(folders, id: \.self) { folderRow($0) } }
                     .listRowBackground(theme.panel)
@@ -230,7 +264,7 @@ struct LibraryView: View {
     }
 
     private func folderRow(_ path: String) -> some View {
-        let count = library.notes(below: path).count(where: \.isOwn)
+        let count = count(in: path)
         return Button { tap(path) { library.folder = path } } label: {
             HStack(spacing: 14) {
                 if let selection { SelectionDot(isOn: selection.contains(path)).transition(.scale) }
@@ -425,7 +459,7 @@ struct LibraryView: View {
     }
 
     @ViewBuilder private var emptyState: some View {
-        if library.isLoaded, folders.isEmpty, all.isEmpty, !isRoot || library.localFiles.isEmpty {
+        if library.isLoaded, !isDiary, folders.isEmpty, all.isEmpty, !isRoot || library.localFiles.isEmpty {
             VStack(spacing: 18) {
                 EmptyMessage("這裡還沒有筆記")
                 Button("新增筆記") { library.create(in: folder) }.buttonStyle(MainButtonStyle())

@@ -22,8 +22,9 @@ struct NoticeView: View {
         if library.isSearching { return nil }
         if library.isChoosing { return .choice }
         switch library.tab {
-        case .today, .tasks: return .entry
-        case .calendar, .notes: return desk.isWide ? nil : .tabs
+        case .tasks: return .entry
+        case .today: return library.showsDiary ? (desk.isWide ? nil : .tabs) : .entry
+        case .notes: return desk.isWide || library.inDiaryFolder ? nil : .tabs
         }
     }
 

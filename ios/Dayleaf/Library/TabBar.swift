@@ -100,8 +100,7 @@ struct TabBar: View {
 extension Library.Tab {
     var title: String {
         switch self {
-        case .today: "今天"
-        case .calendar: "日曆"
+        case .today: "主頁"
         case .tasks: "待辦"
         case .notes: "筆記"
         }
@@ -109,8 +108,7 @@ extension Library.Tab {
 
     var symbol: String {
         switch self {
-        case .today: "leaf"
-        case .calendar: "calendar"
+        case .today: "calendar"
         case .tasks: "checklist"
         case .notes: "note.text"
         }
