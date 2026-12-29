@@ -46,7 +46,7 @@ struct TrashView: View {
             .background(theme.editorBg.color.ignoresSafeArea())
             .overlay {
                 if items.isEmpty {
-                    EmptyMessage("沒有刪除的項目")
+                    EmptyMessage("最近刪除是空的", "刪除的筆記和資料夾會在這裡保留 30 天", symbol: "trash")
                 }
             }
             .navigationTitle("最近刪除")

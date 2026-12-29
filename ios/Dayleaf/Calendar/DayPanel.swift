@@ -51,16 +51,14 @@ struct DayTodos: View {
         let todos = library.todos.due(on: day, keeping: ticked)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(todos) { todo in
-                TodoRow(todo: todo, day: day) {
+                TodoRow(todo: todo) {
                     if todo.isDone { ticked.remove(todo.id) } else { ticked.insert(todo.id) }
                     library.toggle(todo)
                 }
             }
             if todos.isEmpty, library.isLoaded {
-                Text(Day.isSame(day, .now) ? "沒有要做的事" : "這天沒有待辦")
-                    .interfaceFont(15).foregroundStyle(theme.textDim.color)
-                    .padding(.leading, TodoRow.boxEdge)
-                    .frame(minHeight: 44)
+                EmptyMessage(Day.isSame(day, .now) ? "今天沒有待辦" : "這天沒有待辦",
+                             "點 ＋ 為這一天安排一件事", symbol: "calendar")
             }
         }
         .animation(.glide, value: todos.map(\.id))

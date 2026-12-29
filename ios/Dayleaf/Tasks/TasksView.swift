@@ -48,17 +48,20 @@ struct TasksView: View {
                         if group.title != "過了日期" {
                             PanelLabel(group.title).padding(.top, 8)
                         }
-                        rows(group.todos, day: group.title == "今天" ? .now : nil)
+                        rows(group.todos)
                     }
                     if groups.isEmpty, library.isLoaded {
-                        Text(done.isEmpty ? "沒有要做的事" : "都做完了")
-                            .interfaceFont(15).foregroundStyle(theme.textDim.color)
-                            .padding(.leading, TodoRow.boxEdge)
-                            .frame(minHeight: 60)
+                        if let tag {
+                            EmptyMessage("「#\(tag)」沒有未完成的待辦", "點一下標籤取消篩選", symbol: "tag")
+                        } else if done.isEmpty {
+                            EmptyMessage("還沒有待辦", "點 ＋ 記下要做的事，日期可以稍後再加", symbol: "checklist")
+                        } else {
+                            EmptyMessage("待辦都完成了", "展開下方的清單查看已完成項目", symbol: "checkmark.circle")
+                        }
                     }
                     if !done.isEmpty {
                         header(done.count).padding(.top, 12)
-                        if showsDone { rows(done, day: nil) }
+                        if showsDone { rows(done) }
                     }
                 }
                 .padding(.horizontal, 10)
@@ -121,9 +124,9 @@ struct TasksView: View {
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    private func rows(_ todos: [Todo], day: Date?) -> some View {
+    private func rows(_ todos: [Todo]) -> some View {
         ForEach(todos) { todo in
-            TodoRow(todo: todo, day: day) {
+            TodoRow(todo: todo) {
                 if todo.isDone { ticked.remove(todo.id) } else { ticked.insert(todo.id) }
                 library.toggle(todo)
             }

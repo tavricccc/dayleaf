@@ -12,7 +12,6 @@ struct LibraryView: View {
     @Environment(SyncService.self) private var sync
     @Environment(Bars.self) private var bars
     @Environment(Desk.self) private var desk
-    @Environment(Capture.self) private var capture
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -31,7 +30,7 @@ struct LibraryView: View {
     private var today: Note {
         let path = todayPath
         return library.notes.first { $0.id == path } ??
-            Note(id: path, excerpt: "今天過得怎麼樣？", modified: .now)
+            Note(id: path, excerpt: "寫下今天想記住的事", modified: .now)
     }
 
     private func contents(of path: String?) -> [Note] {
@@ -83,10 +82,10 @@ struct LibraryView: View {
         }
             .background { theme.editorBg.color.ignoresSafeArea() }
             .overlay { emptyState }
-            .navigationTitle(title)
+            .navigationTitle(isRoot ? "" : title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(isSelecting)
-            .toolbar { toolbar }
+            .toolbar { if !isRoot { toolbar } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if isSelecting { selectionBar } else { Color.clear.frame(height: desk.isWide ? 12 : TabBar.height) }
             }
@@ -341,7 +340,7 @@ struct LibraryView: View {
             if isSelecting {
                 HeadTitle(name: title)
             } else {
-                HeadNumber(number: library.notes.count(where: \.isOwn), name: title, detail: "最近修改")
+                HeadNumber(number: library.notes.count(where: \.isOwn), name: "篇筆記")
             }
         } buttons: {
             if isSelecting {
@@ -371,7 +370,6 @@ struct LibraryView: View {
         } else {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if !desk.hasSidebar { Button("搜尋", systemImage: "magnifyingglass") { library.search() } }
-                Button("新增筆記", systemImage: "plus") { capture.open(.note) }
                 Menu("更多", systemImage: "ellipsis") { menu }
             }
         }
@@ -457,8 +455,7 @@ struct LibraryView: View {
     @ViewBuilder private var emptyState: some View {
         if library.isLoaded, !isDiary, folders.isEmpty, all.isEmpty, !isRoot || library.localFiles.isEmpty {
             VStack(spacing: 18) {
-                EmptyMessage("這裡還沒有筆記")
-                Button("新增筆記") { library.create(in: folder) }.buttonStyle(MainButtonStyle())
+                EmptyMessage("資料夾是空的", "點下方的 ＋ 新增筆記或子資料夾", symbol: "folder")
                 if isRoot, sync.state == .off {
                     Button("連接同步伺服器") { desk.sheet = .settings }.frame(minHeight: 44)
                 }

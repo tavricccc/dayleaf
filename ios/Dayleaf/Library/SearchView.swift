@@ -24,7 +24,9 @@ struct SearchView: View {
         .background { theme.editorBg.color.ignoresSafeArea() }
         .overlay {
             if results?.isEmpty == true {
-                EmptyMessage("沒有符合「\(query)」的筆記").padding()
+                EmptyMessage("找不到「\(query)」", "試試更短的關鍵字", symbol: "magnifyingglass")
+            } else if query.isEmpty {
+                EmptyMessage(folder == nil ? "搜尋所有筆記" : "搜尋這個資料夾", "輸入標題或內文中的字詞", symbol: "magnifyingglass")
             }
         }
         .navigationBarTitleDisplayMode(.inline)

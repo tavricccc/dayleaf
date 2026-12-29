@@ -1,7 +1,7 @@
 import Foundation
 
 /// What is typed into the entry line, taken apart: a day like `明天`, `週三` or `1/5` at its start or its
-/// end, and the tags. The same rules as in `cloud/dayleaf-sync-worker/public/js/words.mjs`.
+/// end, and the tags. Numeric dates can also appear inside the line.
 struct Words: Equatable {
     /// What is left without the tags and the day.
     var text: String
@@ -20,9 +20,9 @@ struct Words: Equatable {
         }
         text = rest.joined(separator: " ")
         for form in Self.forms {
-            for (range, match) in Self.places(of: form.pattern, in: text) {
+            for (range, match) in Self.places(of: form, in: text) {
                 let left = text.replacingCharacters(in: range, with: "").trimmingCharacters(in: .whitespaces)
-                guard !left.isEmpty, let day = form.day(match, now) else { continue }
+                guard (!left.isEmpty || form.numeric), let day = form.day(match, now) else { continue }
                 (text, self.day) = (left, day)
                 return
             }
@@ -32,11 +32,18 @@ struct Words: Equatable {
     // MARK: Days
 
     private struct Form {
-        let pattern: String
+        let numeric: Bool
+        let expressions: [NSRegularExpression]
         let day: ([String], Date) -> Date?
 
-        init(_ pattern: String, _ day: @escaping ([String], Date) -> Date?) {
-            (self.pattern, self.day) = (pattern, day)
+        init(_ pattern: String, numeric: Bool = false, _ day: @escaping ([String], Date) -> Date?) {
+            self.numeric = numeric
+            var patterns = ["^(?:\(pattern))(?=\\s|[^0-9\\s/]|$)\\s*", "\\s+(?:\(pattern))$"]
+            if numeric {
+                patterns.append("(?:\\s+|(?<=[\\p{Han}a-zA-Z]))(?:\(pattern))(?=\\s|$)")
+            }
+            expressions = patterns.compactMap { try? NSRegularExpression(pattern: $0) }
+            self.day = day
         }
     }
 
@@ -55,7 +62,7 @@ struct Words: Equatable {
             return Day.adding(days, to: now)
         },
         Form("@?([0-9]{4}-[0-9]{2}-[0-9]{2})") { match, _ in Day.date(from: match[1]) },
-        Form("([0-9]{1,2})(?:/|月)([0-9]{1,2})日?") { match, now in
+        Form("(?<![0-9/.-])([0-9]{1,2})(?:/|／|月)([0-9]{1,2})日?(?![0-9/／-])", numeric: true) { match, now in
             guard let month = Int(match[1]), let day = Int(match[2]), let year = Int(Day.stamp(of: now).prefix(4))
             else { return nil }
             func place(in year: Int) -> Date? {
@@ -68,11 +75,10 @@ struct Words: Equatable {
     ]
 
     /// Where `pattern` stands at the start and at the end of `text`, and its groups.
-    private static func places(of pattern: String, in text: String) -> [(Range<String.Index>, [String])] {
+    private static func places(of form: Form, in text: String) -> [(Range<String.Index>, [String])] {
         let whole = NSRange(text.startIndex..., in: text)
-        return ["^(?:\(pattern))(?=\\s|[^0-9\\s/])\\s*", "\\s+(?:\(pattern))$"].compactMap { pattern in
-            guard let regex = try? NSRegularExpression(pattern: pattern),
-                let match = regex.firstMatch(in: text, range: whole), let range = Range(match.range, in: text)
+        return form.expressions.compactMap { regex in
+            guard let match = regex.firstMatch(in: text, range: whole), let range = Range(match.range, in: text)
             else { return nil }
             let groups = (0..<match.numberOfRanges).map { index in
                 Range(match.range(at: index), in: text).map { String(text[$0]) } ?? ""

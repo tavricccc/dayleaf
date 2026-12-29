@@ -41,6 +41,7 @@ private struct Panel: View {
     /// What there is to choose from right now.
     @State private var choosing: Choice?
     @State private var isPickingDay = false
+    @State private var pickedDay = Date.now
     @State private var isNamingTag = false
     @State private var newTag = ""
     /// Counts what was sent without closing the panel.
@@ -48,13 +49,19 @@ private struct Panel: View {
 
     @State private var templates: [NoteTemplate] = []
 
-    private enum Choice { case day, tags }
+    private enum Choice { case tags }
 
     var body: some View {
         @Bindable var capture = capture
         VStack(alignment: .leading, spacing: 12) {
-            CaptureField(text: $capture.text, isWriting: $isWriting, mode: capture.mode,
+            CaptureField(text: $capture.input, isWriting: $isWriting, mode: capture.mode,
                          title: capture.title(of: capture.mode), send: sendLine, tab: nextMode)
+                .overlay(alignment: .topLeading) {
+                    if capture.input.isEmpty, !capture.isChanging {
+                        Text(placeholder).font(.system(size: 18)).foregroundStyle(theme.textDim.color)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .padding(.horizontal, 10)
             if capture.mode == .task, let understood = understoodLine, !understood.isEmpty {
                 Text(understood)
@@ -64,18 +71,21 @@ private struct Panel: View {
                     .transition(.opacity)
                     .accessibilityIdentifier("entryDay")
             }
-            if capture.mode == .task, choosing != nil || capture.day != nil || !capture.tags.isEmpty { options }
+            if capture.mode == .task, choosing != nil || capture.taskDay != nil || !capture.tags.isEmpty { options }
             HStack(spacing: 4) {
                 if let todo = capture.todo {
                     delete { library.delete(todo) }
                 } else if let thought = capture.thought {
                     delete { library.delete(thought) }
                 } else {
-                    modes
+                    ViewThatFits(in: .horizontal) {
+                        modes.fixedSize()
+                        ScrollView(.horizontal, showsIndicators: false) { modes }.frame(height: 38)
+                    }
                 }
                 Spacer(minLength: 0)
                 if capture.mode == .task {
-                    toggle("日期", "calendar", .day, isOn: capture.day != nil)
+                    tool("日期", "calendar") { pickDay() }
                     toggle("標籤", "tag", .tags, isOn: !capture.tags.isEmpty)
                 }
                 if capture.mode == .note { tool("展開", "arrow.up.left.and.arrow.down.right") { capture.expand() } }
@@ -100,13 +110,16 @@ private struct Panel: View {
         .frame(maxWidth: 560)
         .padding(.horizontal, 10)
         .padding(.bottom, 10)
-        .animation(.quick, value: capture.mode)
+        .animation(.snappy(duration: 0.24, extraBounce: 0), value: capture.mode)
         .animation(.quick, value: capture.isEmpty)
         .animation(.quick, value: choosing)
         .sensoryFeedback(.selection, trigger: capture.mode)
         .sensoryFeedback(.success, trigger: sent)
         .accessibilityAddTraits(.isModal)
         .onAppear { (isWriting, templates) = (true, Capture.templates) }
+        .sheet(isPresented: $isPickingDay, onDismiss: { isWriting = true }) {
+            dateSheet
+        }
         .alert("新增標籤", isPresented: $isNamingTag) {
             TextField("名稱", text: $newTag)
             Button("新增") {
@@ -117,10 +130,18 @@ private struct Panel: View {
         }
     }
 
+    private var placeholder: String {
+        switch capture.mode {
+        case .day: "記下剛才的想法"
+        case .task: "新增待辦，例如 1/21 看牙醫"
+        case .note: "輸入標題或直接開始寫"
+        case .folder: "資料夾名稱"
+        }
+    }
+
     private var understoodLine: String? {
         let parsed = Words(capture.text)
         var parts: [String] = []
-        if let day = parsed.day { parts.append(Day.label(of: day)) }
         parts.append(contentsOf: parsed.tags.map { "#\($0)" })
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
@@ -136,7 +157,8 @@ private struct Panel: View {
         switch capture.mode {
         case .day: capture.mode = .task
         case .task: capture.mode = .note
-        case .note: capture.mode = .day
+        case .note: capture.mode = .folder
+        case .folder: capture.mode = .day
         }
     }
 
@@ -163,8 +185,22 @@ private struct Panel: View {
     private var modes: some View {
         HStack(spacing: 0) {
             ForEach(Capture.Mode.allCases, id: \.self) { mode in
-                SegmentButton(title: capture.title(of: mode), isOn: capture.mode == mode, inset: 7) {
-                    capture.mode = mode
+                if mode == .folder {
+                    Button { capture.mode = .folder } label: {
+                        Image(systemName: "folder.badge.plus")
+                            .font(.system(size: 16))
+                            .foregroundStyle(capture.mode == .folder ? theme.accent.text.color : theme.text.color)
+                            .frame(width: 38, height: 36)
+                            .background(capture.mode == .folder ? theme.accent.soft.color : .clear, in: Leaf.chip)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("新增資料夾")
+                    .accessibilityAddTraits(capture.mode == .folder ? .isSelected : [])
+                } else {
+                    SegmentButton(title: capture.title(of: mode), isOn: capture.mode == mode, inset: 5) {
+                        capture.mode = mode
+                    }
                 }
             }
         }
@@ -176,10 +212,9 @@ private struct Panel: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 switch choosing {
-                case .day: days
                 case .tags: tags
                 case nil:
-                    if let day = capture.day { chip(Day.label(of: day), isOn: true) { choosing = .day } }
+                    if let day = capture.taskDay { chip(Day.label(of: day), "calendar", isOn: true) { pickDay() } }
                     ForEach(capture.tags, id: \.self) { tag in chip(tag, isOn: true) { choosing = .tags } }
                 }
             }
@@ -215,26 +250,44 @@ private struct Panel: View {
         .accessibilityAddTraits(choosing == choice ? .isSelected : [])
     }
 
-    @ViewBuilder private var days: some View {
-        ForEach(DayChoices.all, id: \.title) { title, _, date in
-            let isOn = capture.day.map { Day.isSame($0, date) } == true
-            chip(title, isOn: isOn) {
-                capture.day = isOn ? nil : date
-                choosing = nil
-            }
-        }
-        chip("選日期", isOn: false) { isPickingDay = true }
-            .popover(isPresented: $isPickingDay) {
-                DayPicker(day: capture.day ?? .now) { day in
-                    capture.day = day
-                    (isPickingDay, choosing) = (false, nil)
+    private func pickDay() {
+        choosing = nil
+        pickedDay = capture.taskDay ?? .now
+        isWriting = false
+        isPickingDay = true
+    }
+
+    private func applyDay(_ day: Date?) {
+        capture.selectDay(day.map { Day.start(of: $0) })
+        isPickingDay = false
+    }
+
+    private var dateSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    HStack(spacing: 10) {
+                        ForEach(DayChoices.all, id: \.title) { title, _, date in
+                            chip(title, isOn: Day.isSame(pickedDay, date)) { applyDay(date) }
+                        }
+                    }
+                    DatePicker("日期", selection: $pickedDay, displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                        .environment(\.locale, Day.locale)
+                        .tint(theme.accent.fill.color)
+                    Button("不設日期") { applyDay(nil) }.frame(minHeight: 44)
                 }
-                .presentationCompactAdaptation(.popover)
-                .onDisappear { isWriting = true }
+                .padding(.horizontal, 16)
             }
-        if capture.day != nil {
-            chip("不設日期", isOn: false) { (capture.day, choosing) = (nil, nil) }
+            .navigationTitle("待辦日期")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { isPickingDay = false } }
+                ToolbarItem(placement: .confirmationAction) { Button("完成") { applyDay(pickedDay) } }
+            }
         }
+        .presentationDetents([.height(530), .large])
+        .presentationDragIndicator(.visible)
     }
 
     @ViewBuilder private var tags: some View {

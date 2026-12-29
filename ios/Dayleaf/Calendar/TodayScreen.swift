@@ -6,21 +6,9 @@ struct TodayScreen: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Group {
-            if library.showsDiary, let diary = library.diary {
+        ZStack {
+            if let diary = library.diary {
                 NoteScreen(document: diary, day: library.day)
-            } else {
-                VStack(spacing: 0) {
-                    CalendarView(day: library.day) { PlaceButtons() }
-                    ScrollView {
-                        DayPanel(day: library.day)
-                            .padding(.horizontal, 10)
-                            .padding(.bottom, 16)
-                            .column(.center)
-                    }
-                    .scrollDismissesKeyboard(.interactively)
-                    .endsAboveTabs()
-                }
             }
         }
         .background { theme.editorBg.color.ignoresSafeArea() }

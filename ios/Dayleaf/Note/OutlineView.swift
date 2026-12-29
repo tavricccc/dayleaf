@@ -16,7 +16,7 @@ struct OutlineView: View {
         NavigationStack {
             Group {
                 if note.headings.isEmpty, mentions.isEmpty {
-                    EmptyMessage("還沒有標題")
+                    EmptyMessage("大綱是空的", "在筆記加入標題，就能從這裡跳到該段落", symbol: "list.bullet.indent")
                 } else {
                     List {
                         Section {

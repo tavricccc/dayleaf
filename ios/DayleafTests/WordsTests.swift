@@ -27,6 +27,15 @@ final class WordsTests: XCTestCase {
         check("買票 @2027-02-01", "買票", "2027-02-01")
     }
 
+    func testNumericDateInCapture() {
+        check("1/21", "", "2027-01-21")
+        check("1/21看牙醫", "看牙醫", "2027-01-21")
+        check("看牙醫1／21", "看牙醫", "2027-01-21")
+        check("預約 1/21 看診 #健康", "預約 看診", "2027-01-21", ["健康"])
+        check("8/31-9/20 retro", "8/31-9/20 retro")
+        check("2/30 看診", "2/30 看診")
+    }
+
     func testOrdinaryTextStays() {
         check("準備明天的報告", "準備明天的報告")
         check("明天", "明天")

@@ -6,13 +6,14 @@ import Foundation
 @Observable
 final class Capture {
     enum Mode: String, CaseIterable {
-        case day, task, note
+        case day, task, note, folder
 
         var title: String {
             switch self {
             case .day: Day.Part.thoughts.title
             case .task: "待辦"
             case .note: "新筆記"
+            case .folder: "資料夾"
             }
         }
     }
@@ -22,6 +23,12 @@ final class Capture {
     /// Kept when the panel is closed without sending, even if the app is.
     var text: String {
         didSet { if !isChanging { UserDefaults.standard.set(text, forKey: "draft") } }
+    }
+    // A folder name must never replace the draft of a note or task.
+    var folderName = ""
+    var input: String {
+        get { mode == .folder ? folderName : text }
+        set { if mode == .folder { folderName = newValue } else { text = newValue } }
     }
     var day: Date?
     var tags: [String] = []
@@ -38,7 +45,33 @@ final class Capture {
     }
 
     var isChanging: Bool { todo != nil || thought != nil }
-    var isEmpty: Bool { text.allSatisfy(\.isWhitespace) }
+    var isEmpty: Bool {
+        if mode == .task, !text.contains(where: \.isNewline) { return Words(text).text.isEmpty }
+        return input.allSatisfy(\.isWhitespace)
+    }
+
+    private var ignoresShownDay = false
+    private var defaultDay: Date? { day ?? (ignoresShownDay || isChanging ? nil : shownDay) }
+
+    var taskDay: Date? {
+        guard mode == .task else { return nil }
+        return typedTask?.day ?? defaultDay
+    }
+
+    private var typedTask: Words? {
+        guard !text.contains(where: \.isNewline), text != todo?.body else { return nil }
+        return Words(text)
+    }
+
+    func selectDay(_ date: Date?) {
+        // A manual choice replaces the date that was previewed in the field.
+        if let words = typedTask, words.day != nil {
+            text = words.text
+            tags += words.tags.filter { !tags.contains($0) }
+        }
+        day = date
+        ignoresShownDay = date == nil
+    }
 
     /// Opens the panel with what fits the screen, or with `mode`.
     func open(_ mode: Mode? = nil) {
@@ -61,6 +94,8 @@ final class Capture {
 
     func close() {
         isOpen = false
+        folderName = ""
+        ignoresShownDay = false
         guard isChanging else { return }
         (todo, thought) = (nil, nil)
         (text, day, tags) = (UserDefaults.standard.string(forKey: "draft") ?? "", nil, [])
@@ -70,9 +105,13 @@ final class Capture {
     /// does too.
     func send(goesOn: Bool = false) {
         guard !isEmpty else { return }
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if let todo {
-            library.change(todo, body: text, tags: tags, day: day)
+            if let words = typedTask, let parsedDay = words.day {
+                library.change(todo, body: words.text, tags: tags + words.tags.filter { !tags.contains($0) }, day: parsedDay)
+            } else {
+                library.change(todo, body: text, tags: tags, day: day)
+            }
             return close()
         }
         if let thought {
@@ -81,8 +120,13 @@ final class Capture {
         }
         let undo: (@MainActor () -> Void)?
         switch mode {
+        case .folder:
+            guard library.createFolder(text, in: folder) != nil else { return }
+            close()
+            if library.tab != .notes { library.notice = .init(text: "已新增資料夾「\(text)」") }
+            return
         case .day: undo = library.jot(text, on: shownDay)
-        case .task: undo = library.addTasks(text, tags: tags, day: day ?? shownDay)
+        case .task: undo = library.addTasks(text, tags: tags, day: defaultDay)
         case .note where isInDiary:
             undo = library.append(text, to: Day.path(for: .now))
         case .note:
@@ -115,7 +159,8 @@ final class Capture {
     private var isSeen: Bool {
         switch mode {
         case .day: isOnScreen(shownDay ?? .now)
-        case .task: (library.tab == .tasks && library.document == nil) || (Words(text).day ?? day ?? shownDay).map(isOnScreen) == true
+        case .task: (library.tab == .tasks && library.document == nil) || taskDay.map(isOnScreen) == true
+        case .folder: library.tab == .notes
         case .note: isInDiary && isOnScreen(.now)
         }
     }
@@ -126,7 +171,7 @@ final class Capture {
 
     /// Goes on in a note of its own, on the whole screen.
     func expand() {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let (folder, isInDiary) = (self.folder, self.isInDiary)
         close()
         library.create(text: isInDiary ? text : Self.titled(text), in: folder)
