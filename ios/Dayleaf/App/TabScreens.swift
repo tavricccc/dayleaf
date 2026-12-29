@@ -31,6 +31,7 @@ struct TabScreens: View {
             }
             // They have a `ScreenHead`.
             .toolbar(.hidden, for: .navigationBar)
+            .background(RootBarVisibility())
             .navigationDestination(for: Step.self) { step in
                 Group {
                     switch step.route {
@@ -46,6 +47,25 @@ struct TabScreens: View {
                     }
                 }
                 .leadsToSidebar()
+            }
+        }
+    }
+}
+
+/// A zoom pop can leave the outgoing bar above ScreenHead until the last frame.
+/// Hide it as the root reappears, restoring it if the interactive pop is cancelled.
+private struct RootBarVisibility: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            guard let nav = navigationController, let transition = nav.transitionCoordinator,
+                  transition.viewController(forKey: .to) === nav.viewControllers.first else { return }
+            nav.setNavigationBarHidden(true, animated: false)
+            transition.animate(alongsideTransition: nil) { [weak nav] context in
+                if context.isCancelled { nav?.setNavigationBarHidden(false, animated: false) }
             }
         }
     }

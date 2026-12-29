@@ -12,6 +12,11 @@ struct CalendarView<Buttons: View>: View {
     @State private var expanded = false
     @State private var month: Date?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState(resetTransaction: Transaction(animation: .quick)) private var drag = CGSize.zero
+    private var row: CGFloat { height == .compact ? 32 : 52 }
+    private var travel: CGFloat { CGFloat(Day.weeks(ofMonth: shown).count - 1) * row }
+    private var progress: CGFloat { min(1, max(0, (expanded ? 1 : 0) + drag.height / travel)) }
     private var shown: Date { expanded ? month ?? day : day }
 
     var body: some View {
@@ -47,18 +52,8 @@ struct CalendarView<Buttons: View>: View {
                 if !expanded { buttons }
             }
             VStack(spacing: 0) {
-                if expanded {
-                    weekdays
-                    ScrollView {
-                        MonthGrid(month: shown, facts: facts, chosen: day, tap: choose)
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: min(MonthGrid.height(weeks: Day.weeks(ofMonth: shown).count),
-                                       height == .compact ? 140 : 312))
-                    .id(shown)
-                } else {
-                    WeekStrip(day: day, facts: facts)
-                }
+                weekdays
+                pages(facts)
                 Button { expand(!expanded) } label: {
                     Capsule().fill(theme.textDim.color.opacity(0.45)).frame(width: 32, height: 4)
                         .frame(maxWidth: .infinity).frame(height: 22).contentShape(.rect)
@@ -67,19 +62,12 @@ struct CalendarView<Buttons: View>: View {
                 .accessibilityLabel(expanded ? "收合月曆" : "展開月曆")
             }
             .contentShape(.rect)
-            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
-                let delta = value.translation
-                if abs(delta.width) > abs(delta.height) {
-                    turn(delta.width < 0 ? 1 : -1)
-                } else if height != .compact || !expanded {
-                    expand(delta.height > 0)
-                }
-            })
+            .simultaneousGesture(swipe)
             .accessibilityAdjustableAction { turn($0 == .increment ? 1 : -1) }
             if !inFolder {
                 Picker("主頁內容", selection: Binding(get: { library.showsDiary }, set: { visible in
                     expand(false)
-                    library.setDiaryVisible(visible)
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) { library.setDiaryVisible(visible) }
                 })) {
                     Text("待辦").tag(false)
                     Text("日記").tag(true)
@@ -94,7 +82,7 @@ struct CalendarView<Buttons: View>: View {
     }
 
     private var weekdays: some View {
-        HStack(spacing: MonthGrid.spacing) {
+        HStack(spacing: 0) {
             ForEach(Day.week(of: .now), id: \.self) { day in
                 Text(Day.weekday(of: day, .narrow)).interfaceFont(13, style: .footnote)
                     .foregroundStyle(theme.textMuted.color)
@@ -102,13 +90,71 @@ struct CalendarView<Buttons: View>: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .padding(.horizontal, MonthGrid.margin)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 2)
         .accessibilityHidden(true)
     }
 
+    // Keep the selected row in the same grid as its neighbours throughout the drag.
+    private func pages(_ facts: MonthFacts) -> some View {
+        let anchor = Day.start(of: shown)
+        let dates = (-1...1).map { step in
+            if step == 0 { return anchor }
+            if !expanded { return Day.adding(7 * step, to: anchor) }
+            let adjacent = Day.addingMonths(step, to: anchor)
+            return Day.startOfMonth(of: day) == adjacent ? day : adjacent
+        }
+        let fraction = progress
+        let cell = 40 + (row - 40) * fraction
+        return GeometryReader { proxy in
+            let width = proxy.size.width
+            ZStack(alignment: .topLeading) {
+                ForEach(dates, id: \.self) { date in
+                    let index = dates.firstIndex(of: date) ?? 1
+                    let weeks = Day.weeks(ofMonth: date)
+                    let focus = weeks.firstIndex { week in week.contains(date) } ?? 0
+                    VStack(spacing: 0) {
+                        ForEach(weeks, id: \.first) { week in
+                            WeekStrip(dates: week, day: day, month: date, fraction: fraction, facts: facts, tap: choose)
+                                .frame(height: cell)
+                                .accessibilityHidden(!expanded && !week.contains(date))
+                        }
+                    }
+                    .frame(width: width)
+                    .offset(x: CGFloat(index - 1) * width + min(width, max(-width, drag.width)),
+                            y: -CGFloat(focus) * cell * (1 - fraction))
+                    .allowsHitTesting(index == 1)
+                    .accessibilityHidden(index != 1)
+                    .transition(.identity)
+                }
+            }
+        }
+        .frame(height: cell + travel * fraction)
+        .clipped()
+        .contentShape(.rect)
+        .sensoryFeedback(.selection, trigger: day)
+        .accessibilityIdentifier(expanded ? "month" : "week")
+    }
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 9, coordinateSpace: .global)
+            .updating($drag) { value, state, _ in
+                let delta = value.translation
+                let horizontal = state == .zero ? abs(delta.width) > abs(delta.height) : state.width != 0
+                state = horizontal ? CGSize(width: delta.width, height: 0) : CGSize(width: 0, height: delta.height)
+            }
+            .onEnded { value in
+                let end = value.predictedEndTranslation
+                if drag.width != 0 || (drag == .zero && abs(value.translation.width) > abs(value.translation.height)) {
+                    if abs(end.width) > 65 { turn(end.width < 0 ? 1 : -1) }
+                } else if abs(end.height) > travel * 0.34 {
+                    expand(end.height > 0)
+                }
+            }
+    }
+
     private func expand(_ value: Bool) {
-        withAnimation(.quick) {
+        withAnimation(reduceMotion ? nil : .quick) {
             month = nil
             expanded = value
         }
@@ -119,8 +165,13 @@ struct CalendarView<Buttons: View>: View {
     }
 
     private func turn(_ step: Int) {
-        if expanded { month = Day.addingMonths(step, to: shown) }
-        else { choose(Day.adding(step * 7, to: day)) }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
+            if expanded {
+                let next = Day.addingMonths(step, to: shown)
+                month = next == Day.startOfMonth(of: day) ? nil : next
+            }
+            else { _ = library.show(day: Day.adding(step * 7, to: day)) }
+        }
     }
 }
 
@@ -149,74 +200,5 @@ struct MonthFacts {
     func barWidth(for day: Date) -> CGFloat? {
         let count = characters[day] ?? 0
         return count > 0 ? 5 + 19 * sqrt(min(CGFloat(count), 800) / 800) : nil
-    }
-}
-
-private struct MonthGrid: View {
-    static let spacing: CGFloat = 0
-    static let margin: CGFloat = 12
-    private static let cell: CGFloat = 52
-
-    static func height(weeks: Int) -> CGFloat { CGFloat(weeks) * cell }
-
-    let month: Date
-    let facts: MonthFacts
-    let chosen: Date
-    let tap: (Date) -> Void
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Day.weeks(ofMonth: month), id: \.first) { week in
-                HStack(spacing: 0) { ForEach(week, id: \.self, content: cell) }
-                    .frame(height: Self.cell)
-            }
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .padding(.horizontal, Self.margin)
-        .accessibilityIdentifier("month")
-    }
-
-    private func cell(_ day: Date) -> some View {
-        let isChosen = Day.isSame(chosen, day)
-        let isWritten = facts.written.contains(day)
-        let bar = facts.barWidth(for: day)
-        let open = facts.open(on: day)
-        let inMonth = Day.startOfMonth(of: day) == Day.startOfMonth(of: month)
-        return Button { tap(day) } label: {
-            number(of: day, isCurrent: isChosen, bar: bar)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(isChosen ? theme.chosen : Color.clear, in: Circle())
-                .overlay(alignment: .topTrailing) {
-                    if open > 0 {
-                        Circle().fill(theme.accent.fill.color)
-                            .frame(width: 4.5, height: 4.5)
-                            .padding(.top, 10)
-                            .padding(.trailing, 8)
-                    }
-                }
-                .contentShape(.rect)
-        }
-        .buttonStyle(PressStyle())
-        .opacity(inMonth ? 1 : 0.35)
-        .accessibilityLabel(Day.title(of: day))
-        .accessibilityValue([isWritten ? "寫過" : nil, open > 0 ? "\(open) 件待辦" : nil].compactMap { $0 }.joined(separator: "，"))
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-
-    private func number(of day: Date, isCurrent: Bool, bar: CGFloat?) -> some View {
-        VStack(spacing: 3) {
-            Text(Day.number(of: day).formatted())
-                .font(.system(size: 16, weight: isCurrent ? .medium : .light))
-                .monospacedDigit()
-                .foregroundStyle(isCurrent ? theme.accent.text.color : theme.text.color)
-            if let bar {
-                Capsule()
-                    .fill(isCurrent ? theme.accent.fill.color : theme.accent.quiet.color)
-                    .frame(width: bar, height: 2)
-            } else {
-                Color.clear.frame(width: 5, height: 2)
-            }
-        }
     }
 }

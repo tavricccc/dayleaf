@@ -20,7 +20,7 @@ struct FolderCard: View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .topTrailing) {
                 Color.clear
-                    .aspectRatio(1.12, contentMode: .fit)
+                    .aspectRatio(1.22, contentMode: .fit)
                     .overlay { GeometryReader { folder(in: $0.size) } }
                     .zoomSource(path, in: zoom)
                     .background {
@@ -70,9 +70,9 @@ struct FolderCard: View {
                 .overlay(alignment: .bottomLeading) {
                     if icon != .folder {
                         Image(systemName: icon.symbol)
-                            .font(.system(size: size.width * 0.12, weight: .regular))
+                            .font(.system(size: size.width * 0.09, weight: .regular))
                             .foregroundStyle(theme.textMuted.color)
-                            .padding(size.width * 0.085)
+                            .padding(size.width * 0.07)
                     }
                 }
                 .shadow(color: .black.opacity(theme.dark ? 0.32 : 0.08), radius: 5, y: -2)
@@ -82,7 +82,7 @@ struct FolderCard: View {
     }
 
     /// Where the papers rest, and how far they come out: offset by width and height, and degrees.
-    private static let rest: [(CGFloat, CGFloat, Double)] = [(0, 0.17, 0), (0.025, 0.09, 1.5), (-0.025, 0.04, -1.5)]
+    private static let rest: [(CGFloat, CGFloat, Double)] = [(0, 0.135, 0), (0.025, 0.075, 1.5), (-0.025, 0.025, -1.5)]
     private static let pulled: [(CGFloat, CGFloat, Double)] = [(0, -0.07, 0), (0.03, -0.065, 2), (-0.03, -0.06, -2.5)]
     private static let springs: [(Double, Double)] = [(320, 21), (230, 18), (170, 15.5)]
 
@@ -92,16 +92,16 @@ struct FolderCard: View {
         let out = flap + mouth * 0.4
         return VStack(alignment: .leading, spacing: 3) {
             Text(note.name)
-                .interfaceFont(11, bold: true, style: .caption2)
+                .interfaceFont(13, bold: true, style: .caption2)
                 .foregroundStyle(theme.text.color)
                 .lineLimit(1)
             Text(note.excerpt)
-                .interfaceFont(10, style: .caption2)
+                .interfaceFont(11, style: .caption2)
                 .foregroundStyle(theme.textMuted.color)
                 .lineLimit(3)
         }
         .padding(8)
-        .frame(width: size.width * 0.8, height: size.height * 0.64, alignment: .topLeading)
+        .frame(width: size.width * 0.89, height: size.height * 0.72, alignment: .topLeading)
         .background(theme.paper, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -110,7 +110,7 @@ struct FolderCard: View {
         .shadow(color: .black.opacity(theme.dark ? 0.3 : 0.08), radius: 3, y: 1)
         .rotationEffect(.degrees(rest.2 + pulled.2 * out))
         .offset(
-            x: size.width * (0.1 + rest.0 + pulled.0 * out),
+            x: size.width * (0.055 + rest.0 + pulled.0 * out),
             y: size.height * (rest.1 + pulled.1 * out))
         .animation(
             .interpolatingSpring(stiffness: Self.springs[index].0, damping: Self.springs[index].1),
@@ -135,8 +135,8 @@ private struct FolderSide: Shape {
         let radius = min(14, w * 0.1, h * 0.1)
         let unit = min(w / 190, 1)
         let lean = h * (0.03 * flap + 0.045 * mouth)
-        let left = isFront ? h * 0.42 + lean : 0
-        let right = isFront ? h * 0.52 + lean : h * 0.12
+        let left = isFront ? h * 0.54 + lean : 0
+        let right = isFront ? h * 0.64 + lean : h * 0.12
         let inset = isFront ? -3 * flap - 7 * mouth : 0
         let step = w * (isFront ? 0.44 : 0.4)
         let slope: [CGFloat] = isFront ? [-16, 6, 6, 26] : [-22, -6, -2, 14]

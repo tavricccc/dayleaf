@@ -83,6 +83,7 @@ struct CaptureField: UIViewRepresentable {
         view.textColor = theme.text.ui
         view.tintColor = theme.accent.fill
         if view.markedTextRange == nil, view.text != text { view.text = text }
+        if !isWriting, view.isFirstResponder { view.resignFirstResponder() }
         if isWriting, !view.isFirstResponder, view.window != nil {
             view.requestFocus()
         }
@@ -92,7 +93,7 @@ struct CaptureField: UIViewRepresentable {
         guard let width = proposal.width, let font = uiView.font else { return nil }
         let line = ceil(font.lineHeight)
         let height = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
-        let limits: ClosedRange<CGFloat> = mode == .task ? line...(line * 6) : (line * 3)...(line * 9)
+        let limits: ClosedRange<CGFloat> = mode == .folder ? line...line : (line * 3)...(line * 9)
         return CGSize(width: width, height: min(limits.upperBound, max(limits.lowerBound, height)))
     }
 }

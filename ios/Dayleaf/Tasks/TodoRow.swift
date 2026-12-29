@@ -1,13 +1,11 @@
 import SwiftUI
 
-/// One task: its box, what it says, and at the end its tags and the date where that is not obvious.
+/// The checkbox aligns with the first line. Dates sit below the title.
 struct TodoRow: View {
     /// Where the box begins in the row; other text of a list is in line with it.
     static let boxEdge: CGFloat = 12
 
     let todo: Todo
-    /// The day that the list is for, if it is for one; other dates are shown.
-    var day: Date?
     let toggle: () -> Void
 
     @Environment(Library.self) private var library
@@ -18,9 +16,7 @@ struct TodoRow: View {
 
     private var side: CGFloat { min(textSize * 1.25, 30) }
 
-    private var date: Date? {
-        todo.day.flatMap { date in day.map { Day.isSame($0, date) } == true ? nil : date }
-    }
+    private var date: Date? { todo.day }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -36,7 +32,7 @@ struct TodoRow: View {
             .accessibilityValue(todo.text)
             Button { capture.open(todo) } label: {
                 Group {
-                    if typeSize.isAccessibilitySize {
+                    if date != nil || typeSize.isAccessibilitySize {
                         VStack(alignment: .leading, spacing: 3) { text; facts }
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -72,12 +68,13 @@ struct TodoRow: View {
     @ViewBuilder private var facts: some View {
         if !todo.tags.isEmpty || date != nil {
             HStack(spacing: 10) {
-                ForEach(todo.tags.prefix(2), id: \.self) { Text("#" + $0).frame(maxWidth: 110, alignment: .trailing).fixedSize() }
-                if todo.tags.count > 2 { Text("+\(todo.tags.count - 2)") }
                 if let date {
                     Text(Day.label(of: date))
-                        .foregroundStyle(!todo.isDone && todo.isLate() ? theme.late.color : theme.textMuted.color)
+                        .foregroundStyle(!todo.isDone && todo.isLate() ? theme.late.color : theme.accent.text.color)
+                        .layoutPriority(1)
                 }
+                ForEach(todo.tags.prefix(2), id: \.self) { Text("#" + $0) }
+                if todo.tags.count > 2 { Text("+\(todo.tags.count - 2)") }
             }
             .lineLimit(1)
             .interfaceFont(13, style: .footnote)

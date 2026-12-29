@@ -51,7 +51,7 @@ struct HistoryView: View {
             .background(theme.editorBg.color.ignoresSafeArea())
             .overlay {
                 if days.isEmpty {
-                    if isLoading { ProgressView() } else if problem == nil { EmptyMessage("還沒有版本") }
+                    if isLoading { ProgressView() } else if problem == nil { EmptyMessage("還沒有舊版本", "儲存的歷史版本會列在這裡", symbol: "clock.arrow.circlepath") }
                 }
             }
             .navigationTitle("版本紀錄")

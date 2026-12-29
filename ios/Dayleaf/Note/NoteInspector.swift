@@ -76,7 +76,7 @@ private struct OutlinePanel: View {
         .softTopEdge()
         .overlay {
             if note?.headings.isEmpty == true, mentions.isEmpty {
-                EmptyMessage("還沒有標題")
+                EmptyMessage("大綱是空的", "在筆記加入標題，就能從這裡跳到該段落", symbol: "list.bullet.indent")
             }
         }
         .accessibilityElement(children: .contain)

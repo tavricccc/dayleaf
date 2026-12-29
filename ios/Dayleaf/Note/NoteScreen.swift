@@ -59,7 +59,7 @@ struct NoteScreen: View {
     private var hasFile: Bool { day == nil || library.notes.contains { $0.id == document.path } }
 
     private var hint: String? {
-        day.map { Day.isSame($0, .now) ? "今天過得怎麼樣？" : "這天還沒寫日記" }
+        day.map { Day.isSame($0, .now) ? "寫下今天想記住的事" : "這一天，想留下什麼？" }
     }
 
     private var bottomInset: CGFloat {
@@ -101,19 +101,36 @@ struct NoteScreen: View {
             .onDisappear { document.save() }
     }
 
+    private var showingTasks: Bool { day != nil && !inFolder && !library.showsDiary }
+
     private var page: some View {
-        paper.safeAreaInset(edge: .top, spacing: 0) {
+        Group {
+            if showingTasks {
+                ScrollView {
+                    DayPanel(day: library.day)
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, 16)
+                        .column(.center)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .endsAboveTabs()
+                .transition(.opacity)
+            } else {
+                paper.transition(.opacity)
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 if let day {
-                    if isIdle {
+                    if showingTasks || isIdle {
                         CalendarView(day: day, inFolder: inFolder) {
-                            if !inFolder { dayActions }
+                            if showingTasks { PlaceButtons() } else if !inFolder { dayActions }
                         }
                     } else if !inFolder {
                         editingHead(day)
                     }
                 }
-                NoteBanner(document: document) { versions = $0 }
+                if !showingTasks { NoteBanner(document: document) { versions = $0 } }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
         }
@@ -160,7 +177,7 @@ struct NoteScreen: View {
                 document: document, isShown: desk.hasOutline && day == nil, select: show, open: { library.open($0) }))
             .navigationTitle(document.name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar }
+            .toolbar { if day == nil || inFolder { toolbar } }
             .environment(\.openPicture, { picture = $0 })
             .showsPicture($picture)
             .environment(\.openURL, OpenURLAction { follow($0.absoluteString); return .handled })

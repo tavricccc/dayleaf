@@ -1005,6 +1005,37 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(read(Todo.inbox), "- [ ] 買票 @2030-01-02\n- [ ] 還書 @\(tomorrow)\n")
     }
 
+    func testCaptureFolderKeepsNoteDraft() throws {
+        let capture = Capture(library: library)
+        defer { capture.text = "" }
+        library.open(folder: try XCTUnwrap(library.createFolder("工作")))
+        capture.text = "草稿"
+        capture.open(.folder)
+        capture.input = "會議"
+        capture.send()
+        XCTAssertFalse(capture.isOpen)
+        XCTAssertEqual(capture.text, "草稿")
+        XCTAssertTrue(library.folders(in: "工作").contains("工作/會議"))
+    }
+
+    func testCaptureDateOverride() throws {
+        let capture = Capture(library: library)
+        defer { capture.text = "" }
+        library.showDay()
+        capture.open(.task)
+        capture.input = "1/21"
+        XCTAssertTrue(capture.isEmpty)
+        XCTAssertEqual(capture.taskDay.map(Day.number), 21)
+        capture.input = "看診1/21"
+        capture.selectDay(try XCTUnwrap(Day.date(from: "2030-02-03")))
+        capture.send()
+        capture.open(.task)
+        capture.input = "散步"
+        capture.selectDay(nil)
+        capture.send()
+        XCTAssertEqual(read(Todo.inbox), "- [ ] 看診 @2030-02-03\n- [ ] 散步\n")
+    }
+
     func testThePanelSendsAndGoesOn() async throws {
         let capture = Capture(library: library)
         defer { capture.text = "" }

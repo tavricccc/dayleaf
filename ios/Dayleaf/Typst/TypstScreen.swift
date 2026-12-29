@@ -98,7 +98,7 @@ struct TypstScreen: View {
         ZStack {
             PagesScroll(host: host, theme: theme, isShown: view != .source, topInset: bannerHeight).ignoresSafeArea()
             if host.pages.isEmpty {
-                if host.isReady { EmptyMessage("還沒有頁面") } else { ProgressView() }
+                if host.isReady { EmptyMessage("預覽是空的", "加入內容後就能查看排版", symbol: "doc") } else { ProgressView() }
             }
         }
         .overlay { TopFade() }
