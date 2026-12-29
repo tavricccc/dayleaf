@@ -8,6 +8,9 @@ final class Library {
         didSet {
             let days = Set(notes.compactMap { Day.place(of: $0.id)?.date })
             if days != writtenDays { writtenDays = days }
+            let lengths = Dictionary(
+                notes.compactMap { note in Day.date(of: note.id).map { ($0, note.length) } }, uniquingKeysWith: max)
+            if lengths != diaryLengths { diaryLengths = lengths }
         }
     }
     private(set) var folders: [String] = []
@@ -21,6 +24,8 @@ final class Library {
     }
     /// Days that something was written on, in either part.
     private(set) var writtenDays: Set<Date> = []
+    /// How many characters the diary of each day holds.
+    private(set) var diaryLengths: [Date: Int] = [:]
     /// Tags of all tasks, the most used first.
     private(set) var tags: [String] = []
     /// What was jotted down, by the note it is in.
@@ -31,6 +36,7 @@ final class Library {
     /// The diary of `day`, which stands on the first screen of 今天.
     private(set) var diary: NoteDocument?
     private(set) var day = Day.start(of: .now)
+    var calendarDay = Day.start(of: .now)
     /// `day` moves on at midnight.
     @ObservationIgnored private var followsToday = true
     /// Where there is room, a note that is left for another one stays below it, to go back to.

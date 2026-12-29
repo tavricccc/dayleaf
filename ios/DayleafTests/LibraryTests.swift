@@ -529,26 +529,33 @@ final class LibraryTests: XCTestCase {
     /// The same colors as in the test of `crates/dayleaf-theme/src/accent.rs`.
     func testAccentsAreThoseOfTheOtherApps() {
         let expected: [(hue: Hue, light: [UInt32], dark: [UInt32])] = [
-            (.leaf, [0x417452, 0xFCFDFB, 0xE1EBE3, 0x345940], [0x72A180, 0x1F2521, 0x2C3D31, 0xB4CDBB]),
-            (.blue, [0x236AD6, 0xFCFDFB, 0xDDEBFE, 0x1E5190], [0x5A9BFF, 0x1F2521, 0x253D55, 0xA9CCFF]),
-            (.cyan, [0x007A9B, 0xFCFDFB, 0xDEEDF1, 0x16596A], [0x54A7C7, 0x1F2521, 0x243F45, 0xA8D1E2]),
-            (.teal, [0x007D73, 0xFCFDFB, 0xDEEDE9, 0x165A51], [0x54AA9F, 0x1F2521, 0x24403A, 0xA9D2CC]),
-            (.green, [0x017F55, 0xFCFDFB, 0xDEEEE4, 0x175C3E], [0x54AD83, 0x1F2521, 0x244132, 0xA9D4BC]),
-            (.yellow, [0x8F6700, 0xFCFDFB, 0xFBF2DF, 0x6B561D], [0xF4C15C, 0x1F2521, 0x50462A, 0xFADFAF]),
-            (.orange, [0xBE4B01, 0xFCFDFB, 0xFFE9DD, 0x87421A], [0xFF8B53, 0x1F2521, 0x553926, 0xFFC4A8]),
-            (.pink, [0xD02980, 0xFCFDFB, 0xFFE3EC, 0x8D2F59], [0xFE69AD, 0x1F2521, 0x54313D, 0xFFB4D3]),
-            (.magenta, [0x74007C, 0xFCFDFB, 0xEDDBEC, 0x581B5D], [0xB770BC, 0x1F2521, 0x3B283D, 0xD1A1D4]),
-            (.purple, [0x5D05C3, 0xFCFDFB, 0xE3E0FC, 0x46238D], [0x9675F5, 0x1F2521, 0x312C51, 0xBBACFC]),
-            (.gray, [0x44444C, 0xFCFDFB, 0xE0E1E1, 0x36393C], [0x8C8C93, 0x1F2521, 0x2C302F, 0xB2B2B7]),
+            (.leaf, [0x3F7A56, 0xFFFFFF, 0xE1EAE4, 0x3F7A56], [0x9ED3B2, 0x0D0E0D, 0x1A271E, 0x9ED3B2]),
+            (.blue, [0x2B7FFE, 0xFFFFFF, 0xE0EDFF, 0x2B7FFE], [0x7CB0FF, 0x0D0E0D, 0x182943, 0x7CB0FF]),
+            (.cyan, [0x0091B8, 0xFFFFFF, 0xE0EEF5, 0x0091B8], [0x79B9D2, 0x0D0E0D, 0x162C33, 0x79B9D2]),
+            (.teal, [0x009589, 0xFFFFFF, 0xE0EFEC, 0x009589], [0x7ABBB2, 0x0D0E0D, 0x172D29, 0x7ABBB2]),
+            (.green, [0x019866, 0xFFFFFF, 0xE0F0E7, 0x019866], [0x7ABD9B, 0x0D0E0D, 0x172D22, 0x7ABD9B]),
+            (.yellow, [0xF0B001, 0xFFFFFF, 0xFDF4E3, 0xF0B001], [0xF6CE82, 0x0D0E0D, 0x3F3319, 0xF6CE82]),
+            (.orange, [0xFF6801, 0xFFFFFF, 0xFFEAE0, 0xFF6801], [0xFFA479, 0x0D0E0D, 0x442516, 0xFFA479]),
+            (.pink, [0xF63299, 0xFFFFFF, 0xFFE4EF, 0xF63299], [0xFF8ABD, 0x0D0E0D, 0x421D2D, 0xFF8ABD]),
+            (.magenta, [0x8A0094, 0xFFFFFF, 0xEFDDF0, 0x8A0094], [0xB770BC, 0x0D0E0D, 0x2B152C, 0xB770BC]),
+            (.purple, [0x7007E7, 0xFFFFFF, 0xE6E1FF, 0x7007E7], [0x9C7EF6, 0x0D0E0D, 0x22193F, 0x9C7EF6]),
+            (.gray, [0x52525C, 0xFFFFFF, 0xE3E3E5, 0x52525C], [0x8C8C93, 0x0D0E0D, 0x1D1E1F, 0x8C8C93]),
         ]
         XCTAssertEqual(expected.count, Hue.allCases.count)
         for (hue, light, dark) in expected {
             for (isDark, colors) in [(false, light), (true, dark)] {
-                let accent = Accent.of(hue, dark: isDark)
+                let accent = Accent.palette(hue, dark: isDark)
                 XCTAssertEqual(
                     [accent.fill, accent.onFill, accent.soft, accent.text].map(\.hex), colors, "\(hue) dark: \(isDark)")
             }
         }
+    }
+
+    func testRhythmLineHeight() {
+        XCTAssertEqual(WeekStrip.lineHeight(characters: 0), 2, accuracy: 0.001)
+        XCTAssertEqual(WeekStrip.lineHeight(characters: 200), 21.5, accuracy: 0.001)
+        XCTAssertEqual(WeekStrip.lineHeight(characters: 800), 38, accuracy: 0.001)
+        XCTAssertEqual(WeekStrip.lineHeight(characters: 2000), 38, accuracy: 0.001)
     }
 
     func testAccentsCanBeRead() {
@@ -949,34 +956,50 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(Day.weeks(ofMonth: try XCTUnwrap(Day.date(from: "2026-08-15"))).count, 6)
     }
 
-    func testTheEntryLine() async throws {
+    func testCaptureUsesTheVisibleDayUnlessTheTaskNamesAnother() throws {
         let capture = Capture(library: library)
-        (capture.line, capture.linesAreThoughts) = ("", false)
-        defer { (capture.line, capture.linesAreThoughts) = ("", false) }
+        let date = try XCTUnwrap(Day.date(from: "2030-01-02"))
+        library.open(day: date)
+        capture.open()
+        capture.text = "散步"
+        capture.send()
+        XCTAssertEqual(read(Day.path(for: date, .thoughts))?.hasSuffix(" 散步\n"), true)
+        library.go(to: .calendar)
+        library.calendarDay = date
+        capture.open(.task)
+        capture.text = "買票\n還書 明天"
+        capture.send()
+        let tomorrow = Day.stamp(of: Day.adding(1, to: .now))
+        XCTAssertEqual(read(Todo.inbox), "- [ ] 買票 @2030-01-02\n- [ ] 還書 @\(tomorrow)\n")
+    }
+
+    func testThePanelSendsAndGoesOn() async throws {
+        let capture = Capture(library: library)
+        defer { capture.text = "" }
+        capture.open(.task)
+        capture.text = "   "
+        capture.send(goesOn: true)
+        XCTAssertNil(read(Todo.inbox))
+        for text in ["交作業 #學校", "買票 明天"] {
+            capture.text = text
+            capture.send(goesOn: true)
+            XCTAssertEqual(capture.text, "")
+            XCTAssertTrue(capture.isOpen)
+        }
+        let tomorrow = Day.stamp(of: Day.adding(1, to: .now))
+        XCTAssertEqual(read(Todo.inbox), "- [ ] 交作業 #學校\n- [ ] 買票 @\(tomorrow)\n")
+        capture.mode = .day
+        capture.text = "明天的天空"
+        capture.send()
+        XCTAssertFalse(capture.isOpen)
+        XCTAssertEqual(read(Day.path(for: .now, .thoughts))?.hasSuffix(" 明天的天空\n"), true)
+    }
+
+    func testTheRhythmKnowsHowMuchWasWritten() async throws {
         let day = Day.start(of: .now)
-        capture.line = "   "
-        XCTAssertFalse(capture.sendLine(on: day))
-        capture.line = "交作業 #學校"
-        XCTAssertTrue(capture.sendLine(on: day))
-        XCTAssertEqual(capture.line, "")
-        XCTAssertNil(library.notice)
-        // What goes to another day says so.
-        capture.line = "買票 明天"
-        XCTAssertTrue(capture.sendLine(on: day))
-        XCTAssertEqual(library.notice?.text, "已加到明天")
-        capture.line = "整理桌面"
-        XCTAssertTrue(capture.sendLine(on: nil))
-        XCTAssertEqual(
-            read(Todo.inbox),
-            "- [ ] 交作業 #學校 @\(Day.stamp(of: day))\n- [ ] 買票 @\(Day.stamp(of: Day.adding(1, to: day)))\n- [ ] 整理桌面\n")
-        capture.linesAreThoughts = true
-        capture.line = "明天的天空"
-        XCTAssertTrue(capture.sendLine(on: day))
-        XCTAssertEqual(read(Day.path(for: day, .thoughts))?.hasSuffix(" 明天的天空\n"), true)
-        // There are only tasks where no day is on screen.
-        capture.line = "背稿"
-        XCTAssertTrue(capture.sendLine(on: nil))
-        XCTAssertEqual(read(Todo.inbox)?.hasSuffix("- [ ] 背稿\n"), true)
+        try write(String(repeating: "字", count: 500) + "\n", Day.path(for: day))
+        await library.reload()
+        XCTAssertEqual(library.diaryLengths[day], 500)
     }
 
     func testRenamingNeverReplacesAnotherNote() throws {

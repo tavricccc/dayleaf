@@ -20,7 +20,7 @@ struct Typeface: Equatable, Identifiable {
     static let system = Typeface(id: "system", name: "系統字體", regular: nil, bold: nil, isChinese: true)
 
     /// The one in use. `Appearance` sets it, and `Theme.fonts` tells the views that it changed.
-    static var current = builtIn
+    static var current = system
 
     static func with(id: String) -> Typeface? {
         [builtIn, swei, system].first { $0.id == id } ?? Typeface(family: id)
@@ -184,6 +184,9 @@ extension Font {
     static func interface(
         _ size: CGFloat, bold: Bool = false, style: TextStyle = .body, at typeSize: DynamicTypeSize? = nil
     ) -> Font {
+        if Typeface.current == .system {
+            return .system(size: size, weight: bold ? .medium : .regular, design: .default)
+        }
         if Typeface.current != .builtIn, let name = Typeface.current.faceName(bold: bold) {
             return .custom(name, size: size, relativeTo: style)
         }

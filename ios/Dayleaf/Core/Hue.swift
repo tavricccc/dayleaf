@@ -9,7 +9,7 @@ enum Hue: Int, CaseIterable, Identifiable, Decodable {
 
     var ui: UIColor {
         switch self {
-        case .leaf: UIColor(hex: 0x4F8A63)
+        case .leaf: UIColor(hex: 0x3F7A56)
         case .blue: UIColor(hex: 0x2B7FFE)
         case .cyan: UIColor(hex: 0x0091B8)
         case .teal: UIColor(hex: 0x009589)
@@ -47,20 +47,29 @@ enum Hue: Int, CaseIterable, Identifiable, Decodable {
 struct Accent: Equatable {
     /// Checked boxes, the caret, the shown day and the main button.
     let fill: UIColor
-    /// Text and check marks on `fill`: always the paper.
-    let onFill: UIColor
+    /// Text and check marks on `fill`.
+    private(set) var onFill: UIColor
     /// Behind a chosen item, a written day or a chip.
     let soft: UIColor
     /// Text and icons on `soft`, and links.
-    let text: UIColor
+    private(set) var text: UIColor
+    /// Lines of the days that were written on.
+    let quiet: UIColor
 
     private init(_ hue: Hue, dark: Bool) {
-        let paper = UIColor(hex: dark ? 0x1F2521 : 0xFCFDFB)
+        let paper = UIColor(hex: dark ? 0x0D0E0D : 0xFFFFFF)
         onFill = paper
-        soft = hue.ui.mixed(with: paper, share: dark ? 0.26 : 0.15)
-        fill = hue.ui.mixed(with: dark ? .white : .black, from: dark ? 0.80 : 0.88, until: 4.5, against: paper)
-        text = hue.ui.mixed(
-            with: dark ? .white : UIColor(hex: 0x0C140E), from: dark ? 0.42 : 0.62, until: 6.2, against: soft)
+        if dark {
+            fill = hue == .leaf ? UIColor(hex: 0x9ED3B2) : hue.ui.mixed(with: .white, share: 0.64)
+            soft = hue.ui.mixed(with: paper, share: 0.26)
+            text = fill
+            quiet = hue == .leaf ? UIColor(hex: 0x4C6A58) : hue.ui.mixed(with: paper, share: 0.42)
+        } else {
+            fill = hue.ui
+            soft = hue.ui.mixed(with: paper, share: 0.15)
+            text = hue.ui
+            quiet = hue == .leaf ? UIColor(hex: 0xA9C4B3) : hue.ui.mixed(with: paper, share: 0.4)
+        }
     }
 
     private static let all = Hue.allCases.reduce(into: [[Hue: Accent]](repeating: [:], count: 2)) { all, hue in
@@ -68,7 +77,24 @@ struct Accent: Equatable {
         all[1][hue] = Accent(hue, dark: true)
     }
 
-    static func of(_ hue: Hue, dark: Bool) -> Accent { all[dark ? 1 : 0][hue]! }
+    /// Keep the shared palette intact and resolve foregrounds once for the pairs used on iOS.
+    static func palette(_ hue: Hue, dark: Bool) -> Accent { all[dark ? 1 : 0][hue]! }
+
+    private static let readable: [[Hue: Accent]] = all.enumerated().map { index, colors in
+        colors.mapValues { original in
+            var result = original
+            if original.onFill.contrast(to: original.fill) < 4.5 {
+                result.onFill = .black
+            }
+            let ink: UIColor = index == 0 ? .black : .white
+            for step in 1...20 where result.text.contrast(to: original.soft) < 6.1 {
+                result.text = original.text.mixed(with: ink, share: 1 - CGFloat(step) / 20)
+            }
+            return result
+        }
+    }
+
+    static func of(_ hue: Hue, dark: Bool) -> Accent { readable[dark ? 1 : 0][hue]! }
 }
 
 extension UIColor {
@@ -102,16 +128,6 @@ extension UIColor {
         return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 
-    /// This color with `other`, of which there is more as long as it does not stand out from `surface`.
-    fileprivate func mixed(
-        with other: UIColor, from share: CGFloat, until goal: CGFloat, against surface: UIColor
-    ) -> UIColor {
-        for step in 0...25 {
-            let color = mixed(with: other, share: max(0, share - CGFloat(step) * 0.04))
-            if color.contrast(to: surface) >= goal { return color }
-        }
-        return other
-    }
 }
 
 /// The space that colors are mixed in: lightness, and two axes for the color.

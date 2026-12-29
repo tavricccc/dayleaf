@@ -45,11 +45,13 @@ struct TasksView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(groups) { group in
-                        PanelLabel(group.title).padding(.top, 8)
+                        if group.title != "過了日期" {
+                            PanelLabel(group.title).padding(.top, 8)
+                        }
                         rows(group.todos, day: group.title == "今天" ? .now : nil)
                     }
                     if groups.isEmpty, library.isLoaded {
-                        Text(done.isEmpty ? "沒有待辦" : "都做完了")
+                        Text(done.isEmpty ? "沒有要做的事" : "都做完了")
                             .interfaceFont(15).foregroundStyle(theme.textDim.color)
                             .padding(.leading, TodoRow.boxEdge)
                             .frame(minHeight: 60)
@@ -65,7 +67,7 @@ struct TasksView: View {
                 .column(.leading)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) { EntryDock() }
+            .endsAboveTabs()
         }
         .background { theme.editorBg.color.ignoresSafeArea() }
         .sensoryFeedback(.impact(weight: .light), trigger: ticked)
@@ -74,7 +76,13 @@ struct TasksView: View {
     }
 
     private var head: some View {
-        ScreenHead("待辦") {
+        let openCount = library.todos.filter { !$0.isDone }.count
+        let lateCount = library.todos.filter { !$0.isDone && $0.isLate() }.count
+        return ScreenHead {
+            HeadNumber(
+                number: openCount, name: Library.Tab.tasks.title, detail: lateCount > 0 ? "\(lateCount) 件過期" : "",
+                isLate: true)
+        } buttons: {
             if library.notes.contains(where: { $0.id == Todo.inbox }) {
                 Menu {
                     Button("打開「\(Vault.stem(of: Todo.inbox))」筆記", systemImage: "doc.text") { library.open(Todo.inbox) }
@@ -88,23 +96,29 @@ struct TasksView: View {
 
     private var tags: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                chip("全部", isOn: tag == nil) { tag = nil }
+            HStack(spacing: 16) {
+                plainTag("全部", isOn: tag == nil) { tag = nil }
                 ForEach(library.tags, id: \.self) { name in
-                    chip("#" + name, isOn: tag == name) { tag = tag == name ? nil : name }
+                    plainTag("#" + name, isOn: tag == name) { tag = tag == name ? nil : name }
                 }
             }
             .padding(.horizontal, PageMetrics.padding)
-            .padding(.vertical, 5)
+            .padding(.vertical, 8)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tags")
     }
 
-    private func chip(_ title: String, isOn: Bool, choose: @escaping () -> Void) -> some View {
-        Button { withAnimation(.quick) { choose() } } label: { Chip(title: title, isOn: isOn) }
-            .buttonStyle(PressStyle(scale: 0.94))
-            .accessibilityAddTraits(isOn ? .isSelected : [])
+    private func plainTag(_ title: String, isOn: Bool, choose: @escaping () -> Void) -> some View {
+        Button { withAnimation(.quick) { choose() } } label: {
+            Text(title)
+                .font(.system(size: 14, weight: isOn ? .medium : .regular))
+                .foregroundStyle(isOn ? theme.accent.text.color : theme.textMuted.color)
+                .frame(minHeight: 32)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressStyle(scale: 0.94))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func rows(_ todos: [Todo], day: Date?) -> some View {

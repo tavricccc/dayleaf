@@ -26,26 +26,50 @@ struct ScreenHead<Title: View, Buttons: View>: View {
     }
 }
 
-extension ScreenHead where Title == HeadTitle {
-    init(_ name: String, detail: String = "", @ViewBuilder buttons: () -> Buttons) {
-        self.init(title: { HeadTitle(name: name, detail: detail) }, buttons: buttons)
-    }
-}
-
-struct HeadTitle: View {
+/// The large number of a place, with two short lines at its foot. Its digits roll when it changes.
+struct HeadNumber: View {
+    let number: Int
+    /// Tells which way the digits roll, where the number starts again from 1.
+    var order: Int?
     let name: String
     var detail = ""
+    var isLate = false
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(name).interfaceFont(24, bold: true, style: .title2).foregroundStyle(theme.text.color)
-            if !detail.isEmpty {
-                Text(detail).interfaceFont(15, style: .subheadline).foregroundStyle(theme.textMuted.color)
+        HStack(alignment: .lastTextBaseline, spacing: 10) {
+            Text(number, format: .number.grouping(.never))
+                .font(.system(size: 76, weight: .light))
+                .monospacedDigit()
+                .tracking(-3.4)
+                .foregroundStyle(theme.text.color)
+                .contentTransition(.numericText(value: Double(order ?? number)))
+                .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: order ?? number)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).foregroundStyle(theme.text.color)
+                if !detail.isEmpty {
+                    Text(detail).foregroundStyle(isLate ? theme.late.color : theme.textMuted.color)
+                }
             }
+            .font(.system(size: 16))
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// What stands in place of the number while things are being chosen.
+struct HeadTitle: View {
+    let name: String
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text(name)
+            .font(.system(size: 26))
+            .foregroundStyle(theme.text.color)
+            .contentTransition(.numericText())
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

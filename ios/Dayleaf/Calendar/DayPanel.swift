@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What there is to do on a day, and what was jotted down.
+/// What there is to do on a day, and what was jotted down, separated by hairlines without titles.
 struct DayPanel: View {
     let day: Date
     @Environment(Library.self) private var library
@@ -9,10 +9,14 @@ struct DayPanel: View {
     var body: some View {
         let thoughts = library.thoughts(on: day)
         VStack(alignment: .leading, spacing: 0) {
-            PanelLabel("待辦")
+            Rectangle().fill(theme.line).frame(height: 1)
+                .padding(.horizontal, TodoRow.boxEdge)
+                .padding(.bottom, 8)
             DayTodos(day: day, isBesideDiary: true)
             if !thoughts.isEmpty {
-                PanelLabel("隨手記").padding(.top, 10)
+                Rectangle().fill(theme.line).frame(height: 1)
+                    .padding(.horizontal, TodoRow.boxEdge)
+                    .padding(.vertical, 8)
                 ForEach(thoughts) { ThoughtRow(thought: $0, day: day).transition(.opacity) }
             }
         }
@@ -23,23 +27,18 @@ struct DayPanel: View {
     }
 }
 
-/// The same beside the diary, with the entry line at its end.
+/// The same beside the diary, right of a hairline.
 struct DaySide: View {
     let day: Date
-    @Environment(Bars.self) private var bars
     @Environment(\.theme) private var theme
 
     var body: some View {
-        ScrollView { DayPanel(day: day).padding(8) }
-            .scrollBounceBehavior(.basedOnSize)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                EntryLine(day: day).padding(10).measured(as: .entry, in: bars)
-            }
-            .background(theme.panel, in: Leaf.panel)
-            .clipShape(Leaf.panel)
-            .padding(.trailing, 14)
-            .padding(.top, 4)
-            .padding(.bottom, 8)
+        HStack(spacing: 0) {
+            Rectangle().fill(theme.line).frame(width: 1)
+            ScrollView { DayPanel(day: day).padding(.horizontal, 12).padding(.vertical, 8) }
+                .scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(width: 340)
     }
 }
 

@@ -8,6 +8,11 @@ struct CapturePanel: View {
     @Environment(Desk.self) private var desk
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var panelTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .scale(scale: 0.4, anchor: .bottomTrailing).combined(with: .opacity)
+    }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             if capture.isOpen {
@@ -21,11 +26,10 @@ struct CapturePanel: View {
                 Panel()
                     .padding(.leading, desk.sidebarWidth)
                     .measured(as: .capture, in: bars)
-                    .transition(
-                        reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .transition(panelTransition)
             }
         }
-        .animation(.glide, value: capture.isOpen)
+        .animation(reduceMotion ? nil : .quick, value: capture.isOpen)
     }
 }
 
@@ -33,7 +37,7 @@ private struct Panel: View {
     @Environment(Capture.self) private var capture
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
-    @FocusState private var isWriting: Bool
+    @State private var isWriting = true
     /// What there is to choose from right now.
     @State private var choosing: Choice?
     @State private var isPickingDay = false
@@ -49,18 +53,19 @@ private struct Panel: View {
     var body: some View {
         @Bindable var capture = capture
         VStack(alignment: .leading, spacing: 12) {
-            TextField("", text: $capture.text, axis: .vertical)
-                .interfaceFont(16)
-                .lineSpacing(3)
-                .lineLimit(capture.mode == .task ? 1...6 : 3...9)
-                .foregroundStyle(theme.text.color)
-                .tint(theme.accent.fill.color)
-                .focused($isWriting)
+            CaptureField(text: $capture.text, isWriting: $isWriting, mode: capture.mode,
+                         title: capture.title(of: capture.mode), send: sendLine, tab: nextMode)
                 .padding(.horizontal, 10)
-                .accessibilityLabel(capture.title(of: capture.mode))
-                .onChange(of: capture.text) { finishLine(from: $0, to: $1) }
+            if capture.mode == .task, let understood = understoodLine, !understood.isEmpty {
+                Text(understood)
+                    .interfaceFont(13, style: .footnote)
+                    .foregroundStyle(theme.accent.text.color)
+                    .padding(.horizontal, 10)
+                    .transition(.opacity)
+                    .accessibilityIdentifier("entryDay")
+            }
             if capture.mode == .task, choosing != nil || capture.day != nil || !capture.tags.isEmpty { options }
-            HStack(spacing: 8) {
+            HStack(spacing: 4) {
                 if let todo = capture.todo {
                     delete { library.delete(todo) }
                 } else if let thought = capture.thought {
@@ -76,11 +81,11 @@ private struct Panel: View {
                 if capture.mode == .note { tool("展開", "arrow.up.left.and.arrow.down.right") { capture.expand() } }
                 Button { capture.send() } label: {
                     Image(systemName: capture.isChanging ? "checkmark" : "arrow.up")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(theme.accent.onFill.color)
-                        .frame(width: 38, height: 38)
-                        .background(theme.accent.fill.color, in: Leaf.chip)
-                        .contentShape(.rect.inset(by: -3))
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(theme.editorBg.color)
+                        .frame(width: 40, height: 40)
+                        .background(theme.ink, in: .circle)
+                        .contentShape(.circle.inset(by: -3))
                 }
                 .buttonStyle(PressStyle(scale: 0.9))
                 .disabled(capture.isEmpty)
@@ -89,9 +94,9 @@ private struct Panel: View {
             }
             if capture.mode == .note { templateRow }
         }
-        .padding(12)
-        .padding(.top, 6)
-        .floating(theme, .card)
+        .padding(14)
+        .padding(.top, 4)
+        .glassPanel(theme, radius: 28)
         .frame(maxWidth: 560)
         .padding(.horizontal, 10)
         .padding(.bottom, 10)
@@ -112,22 +117,27 @@ private struct Panel: View {
         }
     }
 
-    /// In a list of tasks, Return is the end of one and the start of the next.
-    private func finishLine(from old: String, to new: String) {
-        func lines(_ text: String) -> Int { text.reduce(0) { $1.isNewline ? $0 + 1 : $0 } }
-        guard capture.mode == .task, lines(new) > lines(old), let end = new.lastIndex(where: \.isNewline)
-        else { return }
-        if capture.todo != nil {
-            capture.text = new.replacing("\n", with: " ")
-            return capture.send()
+    private var understoodLine: String? {
+        let parsed = Words(capture.text)
+        var parts: [String] = []
+        if let day = parsed.day { parts.append(Day.label(of: day)) }
+        parts.append(contentsOf: parsed.tags.map { "#\($0)" })
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    private func sendLine() {
+        guard !capture.isEmpty else { return }
+        capture.send(goesOn: !capture.isChanging)
+        if capture.text.isEmpty { sent += 1 }
+    }
+
+    private func nextMode() {
+        guard !capture.isChanging else { return }
+        switch capture.mode {
+        case .day: capture.mode = .task
+        case .task: capture.mode = .note
+        case .note: capture.mode = .day
         }
-        // Fast typing arrives together with the Return before it.
-        capture.text = String(new[..<end])
-        if !capture.isEmpty {
-            capture.send(goesOn: true)
-            sent += 1
-        }
-        capture.text += new[new.index(after: end)...]
     }
 
     /// What a new note can start from. It ends at the edges of the panel.
@@ -153,7 +163,9 @@ private struct Panel: View {
     private var modes: some View {
         HStack(spacing: 0) {
             ForEach(Capture.Mode.allCases, id: \.self) { mode in
-                SegmentButton(title: capture.title(of: mode), isOn: capture.mode == mode) { capture.mode = mode }
+                SegmentButton(title: capture.title(of: mode), isOn: capture.mode == mode, inset: 7) {
+                    capture.mode = mode
+                }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

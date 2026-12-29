@@ -60,8 +60,6 @@ struct NoteScreen: View {
     private var folder: String { document.isLocal ? "" : Vault.folder(of: document.path) }
 
     private var isBeside: Bool { day != nil && width >= Self.roomBeside }
-    /// The entry line floats over the end of the text.
-    private var hasEntryLine: Bool { day != nil && !isBeside && isIdle && !capture.isOpen }
     /// A day has a file once something is written.
     private var hasFile: Bool { day == nil || library.notes.contains { $0.id == document.path } }
 
@@ -76,14 +74,13 @@ struct NoteScreen: View {
         return AnyView(
             DayPanel(day: day)
                 .padding(.vertical, 8)
-                .background(theme.panel, in: Leaf.panel)
                 .environment(library).environment(capture).environment(appearance).environment(\.theme, theme)
                 .environment(\.openURL, OpenURLAction { follow($0.absoluteString); return .handled }))
     }
 
     private var bottomInset: CGFloat {
         guard day != nil else { return PageMetrics.bottom }
-        return hasEntryLine ? bars[.entry] + 8 : 40
+        return desk.isWide ? 40 : TabBar.height + 16
     }
 
     /// The note as it is read leaves its YAML out.
@@ -124,7 +121,7 @@ struct NoteScreen: View {
     private var page: some View {
         HStack(spacing: 0) {
             paper
-            if let day, isBeside { DaySide(day: day).frame(width: max(300, width * 0.4)) }
+            if let day, isBeside { DaySide(day: day) }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
@@ -143,7 +140,7 @@ struct NoteScreen: View {
         ZStack {
             EditorView(
                 editor: editor, theme: theme, textSize: appearance.textSize, topInset: headHeight,
-                bottomInset: bottomInset, hint: hint, footer: footer, sharesKeyboard: hasEntryLine && capture.isTyping
+                bottomInset: bottomInset, hint: hint, footer: footer
             )
             .id(document.id)
             .ignoresSafeArea()
@@ -168,12 +165,6 @@ struct NoteScreen: View {
         }
         .background { theme.editorBg.color.ignoresSafeArea() }
         .overlay(alignment: .bottom) { if day == nil { bar } }
-        .overlay(alignment: .bottom) {
-            ZStack {
-                if let day, hasEntryLine { EntryDock(day: day).transition(.opacity) }
-            }
-            .animation(.quick, value: hasEntryLine)
-        }
         .overlay(alignment: .bottom) {
             BlockBar(editor: editor, linksNotes: !document.isLocal, extract: extract) { isSending = true }
         }
@@ -359,7 +350,9 @@ struct NoteScreen: View {
                 FloatingBar(maxWidth: PageMetrics.widest) {
                     if state.canUndo || state.canRedo { UndoButtons(editor: editor).transition(.opacity) }
                 } trailing: {
-                    Menu { insertions } label: { InsertLabel() }.accessibilityLabel("新增")
+                    Menu { insertions } label: { InsertLabel() }
+                        .accessibilityLabel("新增")
+                        .accessibilityIdentifier("note-insert")
                 }
                 .transition(.opacity)
             }

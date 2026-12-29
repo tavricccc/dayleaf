@@ -134,6 +134,7 @@ struct SegmentButton: View {
     /// How much there is to see; nothing is said about none.
     var count = 0
     let isOn: Bool
+    var inset: CGFloat = 12
     let choose: () -> Void
     @Environment(\.theme) private var theme
 
@@ -147,7 +148,7 @@ struct SegmentButton: View {
             .foregroundStyle(isOn ? theme.accent.text.color : theme.textMuted.color)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 12)
+            .padding(.horizontal, inset)
             .frame(minWidth: 42, minHeight: 36)
             .background(isOn ? theme.accent.soft.color : .clear, in: Leaf.chip)
             .contentShape(.rect.inset(by: -4))
