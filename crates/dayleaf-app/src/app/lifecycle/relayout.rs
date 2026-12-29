@@ -236,10 +236,18 @@ impl App {
             .is_none_or(|day| self.writing.index.thoughts_on(day).is_empty());
         let l = &mut self.layout;
         let page = l.editor;
-        let header = header_height(page.w) + 40.0 + self.writing.day.extra_height(page.h).min((page.h - 310.0).max(0.0));
+        let header = header_height(page.w)
+            + 40.0
+            + self
+                .writing
+                .day
+                .extra_height(page.h)
+                .min((page.h - 310.0).max(0.0));
         l.day_header = Rect::new(page.x, page.y, page.w, header);
         let body = Rect::new(page.x, page.y + header, page.w, page.h - header);
-        let (diary, panel) = if no_thoughts { (body, Rect::default()) } else if page.w >= SIDE_BY_SIDE {
+        let (diary, panel) = if no_thoughts {
+            (body, Rect::default())
+        } else if page.w >= SIDE_BY_SIDE {
             let w = (page.w * 0.4).clamp(300.0, 460.0).floor();
             let x = page.right() - MARGIN - w;
             (

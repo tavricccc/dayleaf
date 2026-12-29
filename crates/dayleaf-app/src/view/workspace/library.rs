@@ -401,7 +401,17 @@ fn draw_head(
         .filter(|folder| Some(*folder) != root)
         .and_then(Path::parent);
     let Some(parent) = parent else {
-        let count = app.library.cards.iter().filter(|card| matches!(card.content,CardContent::Note(_) | CardContent::PendingNote)).count();
+        let count = app
+            .library
+            .cards
+            .iter()
+            .filter(|card| {
+                matches!(
+                    card.content,
+                    CardContent::Note(_) | CardContent::PendingNote
+                )
+            })
+            .count();
         let line1 = home();
         let line2 = "";
         draw_hero_header(

@@ -11,7 +11,8 @@ use crate::app::animation::NumberPlace;
 use crate::app::workspace::writing::{DayViewHits, active_diary_day, local_today};
 use crate::theme::RADIUS_ROW;
 use crate::view::writing::page::{
-    HEAD_H, HeadTools, SMALL, TEXT, draw_hero_header, draw_none, margin, week_height, draw_arrow, header_height,
+    HEAD_H, HeadTools, SMALL, TEXT, draw_arrow, draw_hero_header, draw_none, header_height, margin,
+    week_height,
 };
 use crate::view::writing::todo_row::{BLEED, TodoRows};
 
@@ -43,13 +44,30 @@ pub(super) fn draw_home(app: &mut App, frame: &mut Frame<'_>) {
     draw_header(app, frame, head, day, &mut hits);
     let list = Rect::new(area.x, head.bottom(), area.w, (area.h - header).max(0.0));
     let x = area.x + margin(area);
-    let rows = TodoRows { today, on: Some(day), x, w: (area.w - margin(area)*2.0).max(1.0), clip:list };
+    let rows = TodoRows {
+        today,
+        on: Some(day),
+        x,
+        w: (area.w - margin(area) * 2.0).max(1.0),
+        clip: list,
+    };
     let todos = app.day_todos(day, today);
     let scroll = app.writing.day.panel_scroll;
     let mut y = list.y + 8.0 - scroll;
     frame.within(list, |frame| {
         if todos.is_empty() {
-            draw_none(app, frame, x, y, if day < today { t!("writing-day-no-tasks-past") } else { t!("writing-day-no-tasks") }, list);
+            draw_none(
+                app,
+                frame,
+                x,
+                y,
+                if day < today {
+                    t!("writing-day-no-tasks-past")
+                } else {
+                    t!("writing-day-no-tasks")
+                },
+                list,
+            );
         }
         for todo in &todos {
             y += rows.draw(app, frame, y, todo, &mut hits.todos);
@@ -78,7 +96,15 @@ fn draw_header(app: &App, frame: &mut Frame<'_>, area: Rect, day: DateKey, hits:
         day.weekday_zh_tw(),
     );
     let mut tools = HeadTools::new(area);
-    hits.month_toggle = tools.chip(app, frame, if app.writing.day.expanded { t!("writing-week") } else { t!("writing-area-calendar") });
+    hits.month_toggle = tools.chip(
+        app,
+        frame,
+        if app.writing.day.expanded {
+            t!("writing-week")
+        } else {
+            t!("writing-area-calendar")
+        },
+    );
     if day != today {
         hits.back_to_today = tools.chip(app, frame, t!("writing-back-to-today"));
     }
@@ -96,53 +122,118 @@ fn draw_header(app: &App, frame: &mut Frame<'_>, area: Rect, day: DateKey, hits:
     hits.next_week = Rect::new(left + width - 26.0, mid, 26.0, h);
     draw_arrow(app, frame, hits.prev_week, crate::icons::Direction::Left);
     draw_arrow(app, frame, hits.next_week, crate::icons::Direction::Right);
-    let grid = Rect::new(left+26.0, top, (width-52.0).max(1.0), h+extra);
-    let cell_w = grid.w/7.0;
+    let grid = Rect::new(left + 26.0, top, (width - 52.0).max(1.0), h + extra);
+    let cell_w = grid.w / 7.0;
     let state = &app.writing.day;
-    let shift = state.shift + state.motion.map_or(0.0, |(dx,_,clock)| dx*(1.0-clock.progress()));
+    let shift = state.shift
+        + state
+            .motion
+            .map_or(0.0, |(dx, _, clock)| dx * (1.0 - clock.progress()));
     let first = day.start_of_month();
     let row = (day.day - 1 + first.weekday_sun0()) / 7;
-    let weeks = (first.weekday_sun0() + dayleaf_markdown::daily::days_in_month(day.year,day.month)).div_ceil(7);
-    let pitch = if extra > 0.0 { ((grid.h/weeks as f32).max(25.0)).min(h) } else { h };
-    let start_y = top - (row as f32 * pitch - extra * row as f32 / (weeks-1) as f32).max(0.0);
+    let weeks = (first.weekday_sun0()
+        + dayleaf_markdown::daily::days_in_month(day.year, day.month))
+    .div_ceil(7);
+    let pitch = if extra > 0.0 {
+        ((grid.h / weeks as f32).max(25.0)).min(h)
+    } else {
+        h
+    };
+    let start_y = top - (row as f32 * pitch - extra * row as f32 / (weeks - 1) as f32).max(0.0);
     frame.within(grid, |frame| {
         for r in 0..weeks {
-            let y = start_y + r as f32*pitch;
-            if y >= grid.bottom() || y+pitch <= top {continue;}
+            let y = start_y + r as f32 * pitch;
+            if y >= grid.bottom() || y + pitch <= top {
+                continue;
+            }
             for col in -7..14 {
-                let cell = Rect::new(grid.x+col as f32*cell_w+shift, y, cell_w,pitch);
+                let cell = Rect::new(grid.x + col as f32 * cell_w + shift, y, cell_w, pitch);
                 let clip = cell.intersect(grid);
-                if clip.w <= 0.0 || clip.h <= 0.0 { continue; }
-                let d = first.week(0)[0].add_days(i64::from(r)*7+i64::from(col));
-                let selected = d==day;
-                if selected || cell.contains(mouse.0,mouse.1) {
-                    frame.rect_clipped(cell.inset(1.0,1.0), if selected {accent.soft} else {p.ink_wash()}, 9.0,grid);
+                if clip.w <= 0.0 || clip.h <= 0.0 {
+                    continue;
                 }
-                let color = if selected || d==today {accent.text} else if extra>0.0 && d.month!=day.month {p.text_dim} else {p.text};
-                let cx = cell.x+cell.w*0.5;
-                if pitch>=43.0 {
+                let d = first.week(0)[0].add_days(i64::from(r) * 7 + i64::from(col));
+                let selected = d == day;
+                if selected || cell.contains(mouse.0, mouse.1) {
+                    frame.rect_clipped(
+                        cell.inset(1.0, 1.0),
+                        if selected { accent.soft } else { p.ink_wash() },
+                        9.0,
+                        grid,
+                    );
+                }
+                let color = if selected || d == today {
+                    accent.text
+                } else if extra > 0.0 && d.month != day.month {
+                    p.text_dim
+                } else {
+                    p.text
+                };
+                let cx = cell.x + cell.w * 0.5;
+                if pitch >= 43.0 {
                     let label = d.weekday_short_zh_tw();
                     let w = frame.measure(FontKind::Ui, SMALL, label);
-                    frame.text(FontKind::Ui, SMALL, cx-w*0.5, y+14.0, label, p.text_muted,clip);
+                    frame.text(
+                        FontKind::Ui,
+                        SMALL,
+                        cx - w * 0.5,
+                        y + 14.0,
+                        label,
+                        p.text_muted,
+                        clip,
+                    );
                 }
                 let label = d.day.to_string();
-                let w = frame.measure(FontKind::Ui, TEXT,&label);
-                frame.text(FontKind::Ui,TEXT,cx-w*0.5,y+pitch*0.5+if pitch>=43.0 {11.0} else {4.0},&label,color,clip);
-                if app.writing.index.written_days.contains(&d) || app.writing.index.todos.iter().any(|t| !t.done && t.day==Some(d)) {
-                    frame.rect_clipped(Rect::new(cx-1.5,cell.bottom()-6.0,3.0,3.0),accent.fill,1.5,clip);
+                let w = frame.measure(FontKind::Ui, TEXT, &label);
+                frame.text(
+                    FontKind::Ui,
+                    TEXT,
+                    cx - w * 0.5,
+                    y + pitch * 0.5 + if pitch >= 43.0 { 11.0 } else { 4.0 },
+                    &label,
+                    color,
+                    clip,
+                );
+                if app.writing.index.written_days.contains(&d)
+                    || app
+                        .writing
+                        .index
+                        .todos
+                        .iter()
+                        .any(|t| !t.done && t.day == Some(d))
+                {
+                    frame.rect_clipped(
+                        Rect::new(cx - 1.5, cell.bottom() - 6.0, 3.0, 3.0),
+                        accent.fill,
+                        1.5,
+                        clip,
+                    );
                 }
-                hits.week_days.push((clip,d));
+                hits.week_days.push((clip, d));
             }
         }
     });
-    let bar = Rect::new(left,area.bottom()-42.0,width.min(244.0),34.0);
-    frame.rounded(bar,p.ink_wash(),17.0);
-    hits.tasks = Rect::new(bar.x+2.0,bar.y+2.0,bar.w*0.5-2.0,30.0);
-    hits.diary = Rect::new(bar.x+bar.w*0.5,bar.y+2.0,bar.w*0.5-2.0,30.0);
-    for (r,label,active) in [(hits.tasks,t!("writing-area-tasks"),app.home_shown()),(hits.diary,t!("writing-diary"),!app.home_shown())] {
-        if active {frame.rounded(r,p.editor_bg,15.0);}
-        let w = frame.measure(FontKind::Ui,SMALL,label);
-        frame.text(FontKind::Ui,SMALL,r.x+(r.w-w)*0.5,r.y+19.5,label,if active {p.text} else {p.text_muted},r);
+    let bar = Rect::new(left, area.bottom() - 42.0, width.min(244.0), 34.0);
+    frame.rounded(bar, p.ink_wash(), 17.0);
+    hits.tasks = Rect::new(bar.x + 2.0, bar.y + 2.0, bar.w * 0.5 - 2.0, 30.0);
+    hits.diary = Rect::new(bar.x + bar.w * 0.5, bar.y + 2.0, bar.w * 0.5 - 2.0, 30.0);
+    for (r, label, active) in [
+        (hits.tasks, t!("writing-area-tasks"), app.home_shown()),
+        (hits.diary, t!("writing-diary"), !app.home_shown()),
+    ] {
+        if active {
+            frame.rounded(r, p.editor_bg, 15.0);
+        }
+        let w = frame.measure(FontKind::Ui, SMALL, label);
+        frame.text(
+            FontKind::Ui,
+            SMALL,
+            r.x + (r.w - w) * 0.5,
+            r.y + 19.5,
+            label,
+            if active { p.text } else { p.text_muted },
+            r,
+        );
     }
 }
 

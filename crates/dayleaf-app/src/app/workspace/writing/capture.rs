@@ -1,8 +1,8 @@
 //! Quick-capture floating panel state machine (`CapturePanel`, matching `ios/Dayleaf/Core/Capture.swift`).
 
-use std::path::Path;
 use dayleaf_i18n::t;
 use dayleaf_markdown::task_words::read_task;
+use std::path::Path;
 
 use dayleaf_markdown::daily::{DateKey, DayPart, Thought, append_blocks, day_path};
 use dayleaf_markdown::todos::Todo;
@@ -150,13 +150,17 @@ pub(crate) struct CaptureState {
 
 impl CaptureState {
     pub(crate) fn task_day(&self) -> Option<DateKey> {
-        if self.manual_day {self.day} else {read_task(self.input.text(),local_today()).day.or(self.day)}
+        if self.manual_day {
+            self.day
+        } else {
+            read_task(self.input.text(), local_today()).day.or(self.day)
+        }
     }
 
-    pub(crate) fn choose_day(&mut self, day:Option<DateKey>) {
-        self.day=day;
-        self.manual_day=true;
-        self.choosing=None;
+    pub(crate) fn choose_day(&mut self, day: Option<DateKey>) {
+        self.day = day;
+        self.manual_day = true;
+        self.choosing = None;
     }
 
     pub(crate) fn is_changing(&self) -> bool {
@@ -236,9 +240,13 @@ impl App {
         } else {
             CaptureMode::Thoughts
         });
-        self.writing.capture.thought_day = if self.home_shown() {self.writing.day.selected}
-            else if self.calendar_shown() {self.writing.calendar.chosen}
-            else {active_diary_day(self).filter(|_| !self.writing.area_active)};
+        self.writing.capture.thought_day = if self.home_shown() {
+            self.writing.day.selected
+        } else if self.calendar_shown() {
+            self.writing.calendar.chosen
+        } else {
+            active_diary_day(self).filter(|_| !self.writing.area_active)
+        };
         self.writing.capture.manual_day = false;
         self.writing.capture.day = self.writing.capture.thought_day;
         self.reveal_capture();
@@ -325,18 +333,23 @@ impl App {
             return;
         }
         if self.writing.capture.mode == CaptureMode::Folder {
-            let Some(root) = self.library_root().map(Path::to_path_buf) else {return;};
-            if text.contains(['/',char::from(92),'\n','\r',':']) || text.ends_with('.') {
+            let Some(root) = self.library_root().map(Path::to_path_buf) else {
+                return;
+            };
+            if text.contains(['/', char::from(92), '\n', '\r', ':']) || text.ends_with('.') {
                 self.flash(t!("workspace-tree-invalid-name"));
                 return;
             }
             let dir = root.join(self.capture_target_folder());
-            match dayleaf_editor::create_at(&root,&dir,&text,dayleaf_editor::EntryKind::Dir,&[]) {
+            match dayleaf_editor::create_at(&root, &dir, &text, dayleaf_editor::EntryKind::Dir, &[])
+            {
                 Ok(path) => {
-                    if let Some(ws) = &mut self.editor.workspace {ws.created(&path);}
-                    self.notebook_search_changed(false,std::slice::from_ref(&path));
+                    if let Some(ws) = &mut self.editor.workspace {
+                        ws.created(&path);
+                    }
+                    self.notebook_search_changed(false, std::slice::from_ref(&path));
                     self.picker_touched(vec![path]);
-                    self.writing.capture.input=TextField::default();
+                    self.writing.capture.input = TextField::default();
                     self.close_capture();
                     self.refresh_library();
                     self.relayout();
@@ -346,11 +359,17 @@ impl App {
             return;
         }
         if let Some(todo) = self.writing.capture.editing_todo.clone() {
-            let parsed = read_task(&text,local_today());
-            if parsed.body.is_empty() {return;}
+            let parsed = read_task(&text, local_today());
+            if parsed.body.is_empty() {
+                return;
+            }
             let mut tags = self.writing.capture.tags.clone();
             let day = self.writing.capture.task_day();
-            for tag in parsed.tags {if !tags.contains(&tag) {tags.push(tag);}}
+            for tag in parsed.tags {
+                if !tags.contains(&tag) {
+                    tags.push(tag);
+                }
+            }
             self.update_writing_todo(&todo, &parsed.body, &tags, day);
             self.close_capture();
             return;
@@ -384,7 +403,9 @@ impl App {
                 {
                     merged_tags.push(tag.clone());
                 }
-                if parsed.body.is_empty() { return; }
+                if parsed.body.is_empty() {
+                    return;
+                }
                 self.add_tasks_to_inbox(&parsed.body, &merged_tags, day)
             }
             CaptureMode::Folder => return,
@@ -399,14 +420,14 @@ impl App {
         self.update_state(|s| s.capture_draft.clear());
 
         if goes_on {
-            self.writing.capture.manual_day=false;
+            self.writing.capture.manual_day = false;
             self.request_redraw();
             return;
         }
 
         let is_seen = match mode {
             CaptureMode::Folder => true,
-            CaptureMode::Task => self.tasks_shown() || (self.home_shown() && day==thought_day),
+            CaptureMode::Task => self.tasks_shown() || (self.home_shown() && day == thought_day),
             CaptureMode::Thoughts => {
                 !self.writing.area_active
                     && active_diary_day(self) == Some(thought_day.unwrap_or_else(local_today))
@@ -509,8 +530,8 @@ impl App {
     /// Switch what is being written, back to its text.
     pub(crate) fn set_capture_mode(&mut self, mode: CaptureMode) {
         let state = &mut self.writing.capture;
-        if (state.mode == CaptureMode::Folder) != (mode==CaptureMode::Folder) {
-            std::mem::swap(&mut state.input,&mut state.folder_input);
+        if (state.mode == CaptureMode::Folder) != (mode == CaptureMode::Folder) {
+            std::mem::swap(&mut state.input, &mut state.folder_input);
         }
         state.mode = mode;
         self.close_capture_options();

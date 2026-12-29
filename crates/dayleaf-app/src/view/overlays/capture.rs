@@ -79,7 +79,13 @@ fn option_chips(app: &App) -> Vec<OptionChip> {
                 ("下週一", today.next_monday()),
             ]
             .into_iter()
-            .map(|(label, date)| day(label, capture.task_day() == Some(date), DayChipAction::Set(date)))
+            .map(|(label, date)| {
+                day(
+                    label,
+                    capture.task_day() == Some(date),
+                    DayChipAction::Set(date),
+                )
+            })
             .collect();
             chips.push(day(
                 "選日期",
@@ -251,7 +257,11 @@ pub(crate) fn draw_capture_overlay(app: &mut App, frame: &mut Frame<'_>) {
         FontKind::Ui,
         18.0,
     );
-    let extra_bar = if panel_w < 460.0 && !app.writing.capture.is_changing() {42.0} else {0.0};
+    let extra_bar = if panel_w < 460.0 && !app.writing.capture.is_changing() {
+        42.0
+    } else {
+        0.0
+    };
     let rest = extra_bar + 22.0 + strip_h + 12.0 + BAR_H + 14.0;
     let room = ((content.h - 32.0 - rest) / AREA_LINE).floor().max(1.0) as usize;
     let least = 2;
@@ -334,7 +344,11 @@ fn draw_panel(
     };
     let mode = app.writing.capture.mode;
     let is_changing = app.writing.capture.is_changing();
-    let is_empty = input.text().trim().is_empty() || (mode == CaptureMode::Task && dayleaf_markdown::task_words::read_task(input.text(),local_today()).body.is_empty());
+    let is_empty = input.text().trim().is_empty()
+        || (mode == CaptureMode::Task
+            && dayleaf_markdown::task_words::read_task(input.text(), local_today())
+                .body
+                .is_empty());
     let choosing = app.writing.capture.choosing;
 
     draw_card(frame, &p, panel, PANEL_RADIUS.into(), p.popup_bg.alpha(1.0));
@@ -461,7 +475,7 @@ fn draw_panel(
         hits.delete_btn = del;
     } else {
         let mut mx = panel.x + 14.0;
-        let bar_y = if panel.w < 460.0 {bar_y-42.0} else {bar_y};
+        let bar_y = if panel.w < 460.0 { bar_y - 42.0 } else { bar_y };
         let chosen_bg = if p.dark {
             dayleaf_render::Color::hex(0xFFFFFF).alpha(0.11)
         } else {
@@ -470,7 +484,7 @@ fn draw_panel(
         for (i, m) in CaptureMode::ALL.iter().copied().enumerate() {
             let title = m.title_zh_tw();
             let selected = mode == m;
-            let w = (frame.measure(FontKind::Ui, 14.0, title) + 20.0).min((panel.w-40.0)/4.0);
+            let w = (frame.measure(FontKind::Ui, 14.0, title) + 20.0).min((panel.w - 40.0) / 4.0);
             let r = Rect::new(mx, bar_y + 4.0, w, 34.0);
             let hovered = r.contains(mouse.0, mouse.1);
             if selected {

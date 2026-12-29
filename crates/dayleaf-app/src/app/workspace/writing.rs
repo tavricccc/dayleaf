@@ -339,8 +339,11 @@ pub(crate) struct DayViewState {
 
 impl DayViewState {
     pub(crate) fn extra_height(&self, height: f32) -> f32 {
-        let fraction = self.reveal + self.motion.map_or(0.0, |(_,dy,clock)| dy*(1.0-clock.progress()));
-        fraction.clamp(0.0,1.0) * (height - 290.0).clamp(100.0,260.0)
+        let fraction = self.reveal
+            + self
+                .motion
+                .map_or(0.0, |(_, dy, clock)| dy * (1.0 - clock.progress()));
+        fraction.clamp(0.0, 1.0) * (height - 290.0).clamp(100.0, 260.0)
     }
 }
 
@@ -361,12 +364,19 @@ pub(crate) struct DayViewHits {
 impl DayViewHits {
     /// Everything that can be pressed, what lies on top first.
     pub(crate) fn buttons(&self) -> impl Iterator<Item = Rect> {
-        [self.prev_week, self.next_week, self.back_to_today, self.month_toggle, self.tasks, self.diary]
-            .into_iter()
-            .chain(rects(&self.week_days))
-            .chain(self.todos.buttons())
-            .chain(rects(&self.links))
-            .chain(rects(&self.thoughts))
+        [
+            self.prev_week,
+            self.next_week,
+            self.back_to_today,
+            self.month_toggle,
+            self.tasks,
+            self.diary,
+        ]
+        .into_iter()
+        .chain(rects(&self.week_days))
+        .chain(self.todos.buttons())
+        .chain(rects(&self.links))
+        .chain(rects(&self.thoughts))
     }
 }
 
@@ -576,7 +586,10 @@ impl App {
         self.writing_workspace()
             && self.library_root().is_some()
             && self.writing.area_active
-            && matches!(self.writing.area, WritingArea::Today | WritingArea::Calendar)
+            && matches!(
+                self.writing.area,
+                WritingArea::Today | WritingArea::Calendar
+            )
     }
 
     /// Whether the Tasks area page is currently visible in the main pane.
@@ -620,7 +633,12 @@ impl App {
     }
 
     pub(crate) fn day_todos(&self, day: DateKey, today: DateKey) -> Vec<Todo> {
-        dayleaf_markdown::todos::due_on(&self.writing.index.todos, day, &self.writing.day.ticked, today)
+        dayleaf_markdown::todos::due_on(
+            &self.writing.index.todos,
+            day,
+            &self.writing.day.ticked,
+            today,
+        )
     }
 
     /// Refresh the workspace-wide todos/thoughts/diary index synchronously from disk.
