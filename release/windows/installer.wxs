@@ -193,19 +193,19 @@
           </Component>
           <!-- The fonts of notes, Resource Han Rounded being the default; dayleaf looks for them in fonts\ beside dayleaf.exe. -->
           <Directory Id="FONTSFOLDER" Name="fonts">
-            <Component Id="NoteFont" Guid="*" Win64="yes">
+            <Component Id="NoteFont" Guid="2777A277-43CD-4488-A5FD-5DD26F7635B3" Win64="yes">
               <File Id="SweiInterLight" Source="$(var.Source)\fonts\SweiInter-Light.ttf"/>
               <File Id="SweiInterRegular" Source="$(var.Source)\fonts\SweiInter-Regular.ttf" KeyPath="yes"/>
               <File Id="SweiInterBold" Source="$(var.Source)\fonts\SweiInter-Bold.ttf"/>
               <File Id="SweiInterLicense" Source="$(var.Source)\fonts\OFL.txt"/>
             </Component>
-            <Component Id="NoteFontRounded" Guid="*" Win64="yes">
+            <Component Id="NoteFontRounded" Guid="8F5BDC40-78DF-4190-B7FB-83A4303E87AA" Win64="yes">
               <File Id="ResourceHanRegular" Source="$(var.Source)\fonts\ResourceHanRoundedTW-Regular.ttf" KeyPath="yes"/>
               <File Id="ResourceHanBold" Source="$(var.Source)\fonts\ResourceHanRoundedTW-Bold.ttf"/>
               <File Id="ResourceHanLicense" Source="$(var.Source)\fonts\OFL-ResourceHanRounded.txt"/>
             </Component>
             <!-- The fonts of Typst documents: those of the official app. -->
-            <Component Id="TypstSerif" Guid="*" Win64="yes">
+            <Component Id="TypstSerif" Guid="952ADAA5-849A-41B9-8F79-5FEB557CB04F" Win64="yes">
               <File Id="LibertinusSerifBold" Source="$(var.Source)\fonts\LibertinusSerif-Bold.otf" KeyPath="yes"/>
               <File Id="LibertinusSerifBoldItalic" Source="$(var.Source)\fonts\LibertinusSerif-BoldItalic.otf"/>
               <File Id="LibertinusSerifItalic" Source="$(var.Source)\fonts\LibertinusSerif-Italic.otf"/>
@@ -214,12 +214,12 @@
               <File Id="LibertinusSerifSemiboldItalic" Source="$(var.Source)\fonts\LibertinusSerif-SemiboldItalic.otf"/>
               <File Id="OFLLibertinusSerif" Source="$(var.Source)\fonts\OFL-LibertinusSerif.txt"/>
             </Component>
-            <Component Id="TypstMath" Guid="*" Win64="yes">
+            <Component Id="TypstMath" Guid="F6E75DF8-D37B-438E-A64F-3EED1EE03882" Win64="yes">
               <File Id="NewCMMathBold" Source="$(var.Source)\fonts\NewCMMath-Bold.otf" KeyPath="yes"/>
               <File Id="NewCMMathBook" Source="$(var.Source)\fonts\NewCMMath-Book.otf"/>
               <File Id="LICENSENewComputerModern" Source="$(var.Source)\fonts\LICENSE-NewComputerModern.txt"/>
             </Component>
-            <Component Id="TypstMono" Guid="*" Win64="yes">
+            <Component Id="TypstMono" Guid="545523BD-7304-49D6-96C0-19239BA34B7F" Win64="yes">
               <File Id="DejaVuSansMonoBold" Source="$(var.Source)\fonts\DejaVuSansMono-Bold.ttf" KeyPath="yes"/>
               <File Id="DejaVuSansMonoBoldOblique" Source="$(var.Source)\fonts\DejaVuSansMono-BoldOblique.ttf"/>
               <File Id="DejaVuSansMonoOblique" Source="$(var.Source)\fonts\DejaVuSansMono-Oblique.ttf"/>
