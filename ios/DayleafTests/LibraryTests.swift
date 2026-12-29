@@ -502,7 +502,9 @@ final class LibraryTests: XCTestCase {
         XCTAssertNil(library.document)
         XCTAssertEqual(library.tab, .today)
         XCTAssertEqual(library.day, day)
-        XCTAssertEqual(library.current?.path, diary)
+        XCTAssertFalse(library.showsDiary)
+        XCTAssertNil(library.current)
+        XCTAssertEqual(library.diary?.path, diary)
     }
 
     func testLinksInThoughtsGetTheTitleOfTheirPage() async throws {
