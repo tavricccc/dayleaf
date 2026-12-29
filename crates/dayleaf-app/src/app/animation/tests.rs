@@ -101,3 +101,42 @@ fn menu_pill_glide_applies_lead_in_and_snaps_on_context_change() {
     assert_eq!(pill.step(2, 180.0, 28.0, false), (180.0, 28.0));
     assert!(!pill.animating());
 }
+
+impl NumberRoll {
+    /// Stops the digits `at` after they began to roll.
+    fn stop(&mut self, at: Duration) {
+        self.clock = Some(Clock::frozen(at, NUMBER_ROLL));
+    }
+}
+
+#[test]
+fn only_the_digits_that_changed_roll_and_only_on_the_same_page() {
+    let mut roll = NumberRoll::default();
+    let text = |digits: &[RollingDigit]| digits.iter().map(|d| d.digit).collect::<String>();
+    // The first number just stands there.
+    assert_eq!(text(&roll.step(NumberPlace::Day, 26, 26, true)), "26");
+    assert!(!roll.animating());
+
+    roll.step(NumberPlace::Day, 27, 27, true);
+    assert!(roll.animating() && roll.goes_up);
+    roll.stop(NUMBER_ROLL / 4);
+    let digits = roll.step(NumberPlace::Day, 27, 27, true);
+    assert_eq!((digits[0].old, digits[0].progress), (None, 1.0));
+    assert_eq!((digits[1].digit, digits[1].old), ('7', Some('6')));
+    assert!(digits[1].progress > 0.0 && digits[1].progress < 1.0);
+
+    // January comes after December, although its number is smaller.
+    roll.step(NumberPlace::Calendar, 12, 12, true);
+    assert!(!roll.animating());
+    assert_eq!(text(&roll.step(NumberPlace::Calendar, 1, 13, true)), "1");
+    assert!(roll.animating() && roll.goes_up);
+    roll.step(NumberPlace::Calendar, 12, 12, true);
+    assert!(!roll.goes_up);
+    // The 1 is new, and nothing leaves for it.
+    roll.stop(NUMBER_ROLL / 4);
+    assert_eq!(roll.step(NumberPlace::Calendar, 12, 12, true)[0].old, None);
+
+    // With animations off it changes at once.
+    roll.step(NumberPlace::Calendar, 11, 11, false);
+    assert!(!roll.animating());
+}

@@ -357,8 +357,7 @@ pub(super) fn draw_blocks(
                                     frame.pixels((r.x, r.y), px.width, px.height, &px.rgba, area);
                                     // Small pictures such as status badges keep most of their shape.
                                     let radius = 24.0_f32.min(r.w.min(r.h) * 0.16);
-                                    let radius =
-                                        dayleaf_render::Corners::leaf(radius, radius / 3.0);
+                                    let radius = dayleaf_render::Corners::all(radius.min(14.0));
                                     // The corners follow the pixels just drawn: rounding the
                                     // rect again can leave a row of the picture outside them.
                                     let drawn = Rect::new(
@@ -1001,8 +1000,8 @@ pub(in crate::view) fn draw_check(
     checked: bool,
     clip: Rect,
 ) {
-    // The same leaf as the boxes in the task list.
-    let radius = dayleaf_render::Corners::leaf(r.w * 0.47, r.w * 0.16);
+    // Circle checkbox per minimal design spec.
+    let radius = dayleaf_render::Corners::all(r.w * 0.5);
     if checked {
         frame.rect_clipped(r, p.accent_fill, radius, clip);
         let (x, y, w, h) = (r.x, r.y, r.w, r.h);

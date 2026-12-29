@@ -4,40 +4,105 @@
 use dayleaf_render::{FontKind, Frame, Rect};
 
 use crate::app::App;
+use crate::app::animation::NumberPlace;
 use crate::icons::{self, Direction, UiIcon};
 pub(crate) use crate::layout::page::*;
-use crate::theme::{R_CHIP, RADIUS_ROW};
-use crate::view::writing::bold_text;
-use crate::view::writing::tiles::{draw_chip, measure_chip};
+use crate::theme::RADIUS_ROW;
 
-/// Draw the title of a page with a quiet word beside it; returns where they end.
-pub(crate) fn draw_title(
+/// Draw the minimal hero header: a large thin 76px number with two stacked 16px lines at its foot.
+/// Line 1 is drawn in `ink`, line 2 in `soft ink`. Returns the right edge of the header block.
+pub(crate) fn draw_hero_header(
     app: &App,
     frame: &mut Frame<'_>,
     area: Rect,
-    title: &str,
-    sub: &str,
+    (place, number, order): (NumberPlace, usize, i64),
+    line1: &str,
+    line2: &str,
+) -> f32 {
+    draw_hero_header_with_color(
+        app,
+        frame,
+        area,
+        (place, number, order),
+        line1,
+        line2,
+        app.palette.text_muted,
+    )
+}
+
+/// Same as [`draw_hero_header`], with a custom colour for line 2.
+pub(crate) fn draw_hero_header_with_color(
+    app: &App,
+    frame: &mut Frame<'_>,
+    area: Rect,
+    (place, number, order): (NumberPlace, usize, i64),
+    line1: &str,
+    line2: &str,
+    line2_color: dayleaf_render::Color,
 ) -> f32 {
     let p = &app.palette;
-    let (size, baseline) = (if area.w < NARROW { 24.0 } else { 26.0 }, area.y + 24.0);
-    let end = bold_text(
-        frame,
-        size,
-        area.x + margin(area),
-        baseline,
-        title,
+    let x = area.x + margin(area);
+    let num_size = if area.w < NARROW { 60.0 } else { 76.0 };
+    let num_baseline = area.y + num_size * 0.78;
+    let tracking = -0.045 * num_size;
+    let mut end = x - 4.0;
+    // Digits that roll reach above the head.
+    let clip = Rect::new(
+        area.x,
+        area.y - num_size * 0.5,
+        area.w,
+        area.h + num_size * 0.5,
+    );
+    let mut buf = [0u8; 4];
+    let mut roll = app.motion.number_roll.get();
+    let digits = roll.step(place, number, order, app.motion_shown());
+    let travel = if roll.goes_up { 0.42 } else { -0.42 } * num_size;
+    app.motion.number_roll.set(roll);
+    for (i, digit) in digits.into_iter().enumerate() {
+        if i > 0 {
+            end += tracking;
+        }
+        let x = end;
+        let mut draw = |ch: char, dy: f32, opacity: f32| {
+            let color = p.text.alpha(p.text.a * opacity);
+            let s = ch.encode_utf8(&mut buf);
+            frame.text(
+                FontKind::Display,
+                num_size,
+                x,
+                num_baseline + dy,
+                s,
+                color,
+                clip,
+            )
+        };
+        let t = digit.progress;
+        if let Some(old) = digit.old {
+            draw(old, -travel * t, (1.0 - t).powi(2));
+        }
+        end = draw(digit.digit, travel * (1.0 - t), t);
+    }
+    let side_x = end + 12.0;
+    let line_size = if area.w < NARROW { 15.0 } else { 16.0 };
+    let end1 = frame.text(
+        FontKind::Ui,
+        line_size,
+        side_x,
+        num_baseline - 20.0,
+        line1,
         p.text,
         area,
     );
-    frame.text(
+    let end2 = frame.text(
         FontKind::Ui,
-        TEXT,
-        end + 11.0,
-        baseline,
-        sub,
-        p.text_muted,
+        line_size,
+        side_x,
+        num_baseline + 1.0,
+        line2,
+        line2_color,
         area,
-    )
+    );
+    end1.max(end2)
 }
 
 /// The buttons at the right end of the title line, laid out from right to left.
@@ -74,18 +139,21 @@ impl HeadTools {
     }
 
     pub(crate) fn chip(&mut self, app: &App, frame: &mut Frame<'_>, title: &str) -> Rect {
-        let rect = self.place(measure_chip(frame, title, false));
+        let tw = frame.measure(FontKind::Ui, SMALL, title);
+        let rect = self.place(tw + 12.0);
         let (x, y) = app.page_mouse();
-        let (p, accent) = (&app.palette, app.active_accent());
-        draw_chip(
-            frame,
-            p,
-            accent,
-            rect,
-            None,
+        let color = if rect.contains(x, y) {
+            app.palette.text
+        } else {
+            app.palette.text_muted
+        };
+        frame.text(
+            FontKind::Ui,
+            SMALL,
+            rect.x + 6.0,
+            rect.y + 20.5,
             title,
-            false,
-            rect.contains(x, y),
+            color,
             rect,
         );
         rect
@@ -122,67 +190,4 @@ pub(crate) fn draw_label(app: &App, frame: &mut Frame<'_>, x: f32, y: f32, text:
 pub(crate) fn draw_none(app: &App, frame: &mut Frame<'_>, x: f32, y: f32, text: &str, clip: Rect) {
     let color = app.palette.text_dim;
     frame.text(FontKind::Ui, TEXT, x, y + 23.0, text, color, clip);
-}
-
-/// Draw the line to write in inside `bar` and remember where it is.
-pub(crate) fn draw_entry(app: &mut App, frame: &mut Frame<'_>, bar: Rect) {
-    use crate::app::Focus;
-    use crate::app::workspace::writing::local_today;
-    use dayleaf_i18n::t;
-
-    let p = &app.palette.clone();
-    let accent = app.active_accent();
-    let mouse = app.page_mouse();
-    crate::view::writing::paper::draw_raised(frame, p, bar, crate::theme::RADIUS_BAR);
-
-    let mut entry = std::mem::take(&mut app.writing.entry);
-    let (title, hint) = if entry.thought {
-        (
-            t!("writing-entry-thought"),
-            t!("writing-entry-thought-hint"),
-        )
-    } else {
-        (t!("writing-entry-task"), t!("writing-entry-task-hint"))
-    };
-    let w = frame.measure(FontKind::Ui, SMALL, title) + 20.0;
-    let kind = Rect::new(bar.x + 6.0, bar.y + 6.0, w, bar.h - 12.0);
-    frame.rounded(kind, accent.soft, R_CHIP);
-    if kind.contains(mouse.0, mouse.1) {
-        frame.rounded(kind, p.ink_wash(), R_CHIP);
-    }
-    let middle = bar.y + bar.h * 0.5;
-    frame.text(
-        FontKind::Ui,
-        SMALL,
-        kind.x + 10.0,
-        middle + 4.7,
-        title,
-        accent.text,
-        kind,
-    );
-
-    let mut right = bar.right() - 14.0;
-    if let Some(day) = entry.understood_day(local_today()) {
-        let x = right - frame.measure(FontKind::Ui, SMALL, &day);
-        frame.text(FontKind::Ui, SMALL, x, middle + 4.7, &day, accent.text, bar);
-        right = x - 10.0;
-    }
-    let x = kind.right() + 10.0;
-    let field = Rect::new(x, bar.y + 6.0, (right - x).max(0.0), bar.h - 12.0);
-    let caret = crate::view::fields::draw_bar_field_styled(
-        app,
-        frame,
-        field,
-        &mut entry.input,
-        hint,
-        app.focus == Focus::Entry,
-        FontKind::Ui,
-        TEXT,
-        middle + 5.4,
-    );
-    if caret.is_some() {
-        app.ime.cursor = caret;
-    }
-    entry.hits = crate::app::workspace::writing::entry::EntryHits { bar, kind };
-    app.writing.entry = entry;
 }

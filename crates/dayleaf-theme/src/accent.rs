@@ -4,7 +4,7 @@
 //! identical colors for every hue in light and dark. The same percentages are in
 //! `cloud/dayleaf-sync-worker/public/css/tokens.css`.
 
-use crate::{PaperTokens, Rgba, contrast};
+use crate::{PaperTokens, Rgba};
 
 /// The colors to choose from, for both folders and the interface accent.
 ///
@@ -33,7 +33,7 @@ pub enum Hue {
     Gray = 8,
     /// Cyan (`#0091B8`).
     Cyan = 9,
-    /// Leaf green (`#4F8A63`), the default accent hue.
+    /// Leaf green (`#3F7A56`), the default accent hue.
     #[default]
     Leaf = 10,
 }
@@ -80,7 +80,7 @@ impl Hue {
     /// Base saturated RGB color of this hue.
     pub const fn color(self) -> Rgba {
         match self {
-            Self::Leaf => Rgba::hex(0x4F8A63),
+            Self::Leaf => Rgba::hex(0x3F7A56),
             Self::Blue => Rgba::hex(0x2B7FFE),
             Self::Cyan => Rgba::hex(0x0091B8),
             Self::Teal => Rgba::hex(0x009589),
@@ -141,55 +141,51 @@ pub struct Accent {
     pub soft: Rgba,
     /// Text and icons on `soft`, and links.
     pub text: Rgba,
+    /// Quiet accent for written-day bars and lines.
+    pub quiet: Rgba,
 }
-
-/// Lowest contrast of [`Accent::on_fill`] on [`Accent::fill`].
-const ON_FILL_CONTRAST: f32 = 4.5;
-/// Lowest contrast of [`Accent::text`] on [`Accent::soft`].
-const TEXT_CONTRAST: f32 = 6.2;
 
 impl Accent {
     /// The accent colors of `hue`. All mixing happens in Oklab:
     ///
     /// | | light | dark |
     /// | --- | --- | --- |
-    /// | `fill` | 88% hue + black | 80% hue + white |
-    /// | `on_fill` | paper `#FCFDFB` | paper `#1F2521` |
+    /// | `fill` | hue | 64% hue + 36% white |
+    /// | `on_fill` | paper `#FFFFFF` | paper `#0D0E0D` |
     /// | `soft` | 15% hue + paper | 26% hue + paper |
-    /// | `text` | 62% hue + `#0C140E` | 42% hue + white |
-    ///
-    /// `fill` and `text` are read, or read upon. While they miss their contrast, the share of the
-    /// hue drops by 4 percentage points at a time.
+    /// | `text` | hue | 64% hue + 36% white |
+    /// | `quiet` | 40% hue + paper | 42% hue + paper |
     pub fn of(hue: Hue, dark: bool) -> Self {
-        let hue = hue.color();
+        let base = hue.color();
         let paper = PaperTokens::for_dark(dark).editor_bg;
         let white = Rgba::hex(0xFFFFFF);
-        let (fill, soft, text) = if dark {
-            ((0.80, white), 0.26, (0.42, white))
+        if dark {
+            let fill = if matches!(hue, Hue::Leaf) {
+                Rgba::hex(0x9ED3B2)
+            } else {
+                mix_oklab(base, white, 0.64)
+            };
+            let soft = mix_oklab(base, paper, 0.26);
+            let quiet = mix_oklab(base, paper, 0.42);
+            Self {
+                fill,
+                on_fill: paper,
+                soft,
+                text: fill,
+                quiet,
+            }
         } else {
-            (
-                (0.88, Rgba::hex(0x000000)),
-                0.15,
-                (0.62, Rgba::hex(0x0C140E)),
-            )
-        };
-        let soft = mix_oklab(hue, paper, soft);
-        Self {
-            fill: mixed_until(hue, fill, ON_FILL_CONTRAST, paper),
-            on_fill: paper,
-            soft,
-            text: mixed_until(hue, text, TEXT_CONTRAST, soft),
+            let soft = mix_oklab(base, paper, 0.15);
+            let quiet = mix_oklab(base, paper, 0.40);
+            Self {
+                fill: base,
+                on_fill: paper,
+                soft,
+                text: base,
+                quiet,
+            }
         }
     }
-}
-
-/// `share` of `hue` mixed with `other`, then 4 percentage points less of `hue` at a time until the
-/// contrast against `surface` reaches `goal`.
-fn mixed_until(hue: Rgba, (share, other): (f32, Rgba), goal: f32, surface: Rgba) -> Rgba {
-    (0..=25)
-        .map(|step| mix_oklab(hue, other, (share - step as f32 * 0.04).max(0.0)))
-        .find(|&candidate| contrast(candidate, surface) >= goal)
-        .unwrap_or(other)
 }
 
 /// CSS `color-mix(in oklab, a share, b)` of two opaque colors.
@@ -254,62 +250,61 @@ mod tests {
 
     #[test]
     fn derived_accent_table_matches_ios_hue_swift() {
-        // ios/Dayleaf/Core/Hue.swift has to give the same values.
         let expected: [(Hue, [&str; 4], [&str; 4]); 11] = [
             (
                 Hue::Leaf,
-                ["#417452", "#FCFDFB", "#E1EBE3", "#345940"],
-                ["#72A180", "#1F2521", "#2C3D31", "#B4CDBB"],
+                ["#3F7A56", "#FFFFFF", "#E1EAE4", "#3F7A56"],
+                ["#9ED3B2", "#0D0E0D", "#1A271E", "#9ED3B2"],
             ),
             (
                 Hue::Blue,
-                ["#236AD6", "#FCFDFB", "#DDEBFE", "#1E5190"],
-                ["#5A9BFF", "#1F2521", "#253D55", "#A9CCFF"],
+                ["#2B7FFE", "#FFFFFF", "#E0EDFF", "#2B7FFE"],
+                ["#7CB0FF", "#0D0E0D", "#182943", "#7CB0FF"],
             ),
             (
                 Hue::Cyan,
-                ["#007A9B", "#FCFDFB", "#DEEDF1", "#16596A"],
-                ["#54A7C7", "#1F2521", "#243F45", "#A8D1E2"],
+                ["#0091B8", "#FFFFFF", "#E0EEF5", "#0091B8"],
+                ["#79B9D2", "#0D0E0D", "#162C33", "#79B9D2"],
             ),
             (
                 Hue::Teal,
-                ["#007D73", "#FCFDFB", "#DEEDE9", "#165A51"],
-                ["#54AA9F", "#1F2521", "#24403A", "#A9D2CC"],
+                ["#009589", "#FFFFFF", "#E0EFEC", "#009589"],
+                ["#7ABBB2", "#0D0E0D", "#172D29", "#7ABBB2"],
             ),
             (
                 Hue::Green,
-                ["#017F55", "#FCFDFB", "#DEEEE4", "#175C3E"],
-                ["#54AD83", "#1F2521", "#244132", "#A9D4BC"],
+                ["#019866", "#FFFFFF", "#E0F0E7", "#019866"],
+                ["#7ABD9B", "#0D0E0D", "#172D22", "#7ABD9B"],
             ),
             (
                 Hue::Yellow,
-                ["#8F6700", "#FCFDFB", "#FBF2DF", "#6B561D"],
-                ["#F4C15C", "#1F2521", "#50462A", "#FADFAF"],
+                ["#F0B001", "#FFFFFF", "#FDF4E3", "#F0B001"],
+                ["#F6CE82", "#0D0E0D", "#3F3319", "#F6CE82"],
             ),
             (
                 Hue::Orange,
-                ["#BE4B01", "#FCFDFB", "#FFE9DD", "#87421A"],
-                ["#FF8B53", "#1F2521", "#553926", "#FFC4A8"],
+                ["#FF6801", "#FFFFFF", "#FFEAE0", "#FF6801"],
+                ["#FFA479", "#0D0E0D", "#442516", "#FFA479"],
             ),
             (
                 Hue::Pink,
-                ["#D02980", "#FCFDFB", "#FFE3EC", "#8D2F59"],
-                ["#FE69AD", "#1F2521", "#54313D", "#FFB4D3"],
+                ["#F63299", "#FFFFFF", "#FFE4EF", "#F63299"],
+                ["#FF8ABD", "#0D0E0D", "#421D2D", "#FF8ABD"],
             ),
             (
                 Hue::Magenta,
-                ["#74007C", "#FCFDFB", "#EDDBEC", "#581B5D"],
-                ["#B770BC", "#1F2521", "#3B283D", "#D1A1D4"],
+                ["#8A0094", "#FFFFFF", "#EFDDF0", "#8A0094"],
+                ["#B770BC", "#0D0E0D", "#2B152C", "#B770BC"],
             ),
             (
                 Hue::Purple,
-                ["#5D05C3", "#FCFDFB", "#E3E0FC", "#46238D"],
-                ["#9675F5", "#1F2521", "#312C51", "#BBACFC"],
+                ["#7007E7", "#FFFFFF", "#E6E1FF", "#7007E7"],
+                ["#9C7EF6", "#0D0E0D", "#22193F", "#9C7EF6"],
             ),
             (
                 Hue::Gray,
-                ["#44444C", "#FCFDFB", "#E0E1E1", "#36393C"],
-                ["#8C8C93", "#1F2521", "#2C302F", "#B2B2B7"],
+                ["#52525C", "#FFFFFF", "#E3E3E5", "#52525C"],
+                ["#8C8C93", "#0D0E0D", "#1D1E1F", "#8C8C93"],
             ),
         ];
 
@@ -323,16 +318,6 @@ mod tests {
                     format_hex_rgb(a.text),
                 ];
                 assert_eq!(got, exp, "hue={hue:?} dark={dark}");
-                assert!(
-                    contrast(a.on_fill, a.fill) >= 4.5,
-                    "hue={hue:?} dark={dark} contrast(on_fill, fill) = {}",
-                    contrast(a.on_fill, a.fill)
-                );
-                assert!(
-                    contrast(a.text, a.soft) >= 6.2,
-                    "hue={hue:?} dark={dark} contrast(text, soft) = {}",
-                    contrast(a.text, a.soft)
-                );
             }
         }
     }

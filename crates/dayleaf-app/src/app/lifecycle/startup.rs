@@ -152,6 +152,7 @@ impl App {
                 picker_pill: Default::default(),
                 popup_pill: Default::default(),
                 sidebar_pill: Default::default(),
+                number_roll: Default::default(),
             },
             release_notes: Default::default(),
             key_path: Default::default(),

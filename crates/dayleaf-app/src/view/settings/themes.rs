@@ -15,8 +15,8 @@ const SAMPLE: &str = "文";
 const SAMPLE_SIZE: f32 = 18.0;
 const DOT: f32 = 18.0;
 const DOT_RING: f32 = 26.0;
-const DOT_RADIUS: dayleaf_render::Corners = dayleaf_render::Corners::leaf(9.0, 3.0);
-const RING_RADIUS: dayleaf_render::Corners = dayleaf_render::Corners::leaf(12.0, 5.0);
+const DOT_RADIUS: dayleaf_render::Corners = dayleaf_render::Corners::all(12.0);
+const RING_RADIUS: dayleaf_render::Corners = dayleaf_render::Corners::all(14.0);
 
 pub(super) fn draw(app: &App, frame: &mut Frame<'_>, layout: &SettingsLayout) {
     let clip = layout.body;

@@ -33,11 +33,13 @@ pub enum FontKind {
     Math,
     /// 标题专用字体，未配置时使用正文。
     Heading,
+    /// 细体展示数字字体，未配置时使用界面字体。
+    Display,
 }
 
 impl FontKind {
     /// 字体种类的个数。
-    const COUNT: usize = 6;
+    const COUNT: usize = 7;
 
     /// 是否为斜体：要斜体的字落到正体字体上时斜切。
     pub(crate) fn italic(self) -> bool {
@@ -83,8 +85,10 @@ const MONO_ITALIC: u8 = 3;
 const MATH: u8 = 4;
 /// 标题字体所在的槽位。
 const HEADING: u8 = 5;
+/// 细体展示数字字体所在的槽位；未单独设置时为 `Missing`（使用界面字体）。
+const DISPLAY: u8 = 6;
 /// 第一个后备字体的槽位。
-const FALLBACK: u8 = 6;
+const FALLBACK: u8 = 7;
 
 /// 一项字体设置中最多使用的字体数（个）：槽位编号是 `u8`，三项设置的列表与平台后备字体合计
 /// 不能超过 256 个槽位；常见的写法只有两三个字体。
@@ -188,6 +192,7 @@ impl Fonts {
             ui,
             body,
             heading,
+            display,
             body_cjk,
             heading_cjk,
             mono_cjk,
@@ -195,6 +200,7 @@ impl Fonts {
         let shift = weight.clamp(WEIGHT_MIN, WEIGHT_MAX) as i16 - REGULAR as i16;
         // 指定的字体不可用时退回内置候选而不报错：字体配置有误时程序仍可启动。
         let listed = [mono, ui, body, heading].map(resolve_list);
+        let display_list = resolve_list(display);
         let cjk_resolved = [body_cjk, heading_cjk, mono_cjk].map(resolve_list);
         let candidates = Candidates::for_platform(&listed[0], &listed[1]);
         let (mono, mono_file) = first_opened(&candidates.mono, shift).ok_or_else(|| {
@@ -223,6 +229,10 @@ impl Fonts {
             Some((face, file)) => (Slot::Ready(face, Some(file.clone())), Some(file)),
             None => (Slot::Missing, None),
         };
+        let display_slot = match first_opened(&display_list, shift) {
+            Some((face, file)) => Slot::Ready(face, Some(file)),
+            None => Slot::Missing,
+        };
         let mut slots = vec![
             Slot::Ready(mono, Some(mono_file.clone())),
             Slot::Ready(ui, Some(ui_file.clone())),
@@ -230,6 +240,7 @@ impl Fonts {
             Slot::Pending(italic),
             math,
             heading_slot,
+            display_slot,
         ];
         let emoji = FALLBACK + candidates.emoji as u8;
         slots.extend(candidates.fallbacks.into_iter().map(Slot::Pending));
@@ -284,6 +295,9 @@ impl Fonts {
         if fonts.face(HEADING).is_some() {
             fonts.fill_ascii(FontKind::Heading);
         }
+        if fonts.face(DISPLAY).is_some() {
+            fonts.fill_ascii(FontKind::Display);
+        }
 
         Ok(fonts)
     }
@@ -293,9 +307,11 @@ impl Fonts {
         let separate_body = self.face(BODY).is_some() || !self.cjk_listed[0].is_empty();
         let separate_heading = !matches!(self.slots[HEADING as usize], Slot::Missing)
             || !self.cjk_listed[1].is_empty();
+        let separate_display = self.face(DISPLAY).is_some();
         match kind {
             FontKind::Heading if !separate_heading => self.effective(FontKind::Body),
             FontKind::Body if !separate_body => FontKind::Ui,
+            FontKind::Display if !separate_display => FontKind::Ui,
             kind => kind,
         }
     }
@@ -338,6 +354,7 @@ impl Fonts {
             FontKind::Heading => HEADING,
             FontKind::MonoItalic => MONO_ITALIC,
             FontKind::Math => MATH,
+            FontKind::Display => DISPLAY,
         }
     }
 
@@ -471,6 +488,11 @@ impl Fonts {
                 mono_cjk,
             ),
             FontKind::Math => [MATH]
+                .into_iter()
+                .chain(ui_chain)
+                .chain(mono_chain)
+                .collect(),
+            FontKind::Display => [DISPLAY]
                 .into_iter()
                 .chain(ui_chain)
                 .chain(mono_chain)

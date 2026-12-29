@@ -79,6 +79,8 @@ const CARET_GLIDE_SNAP_DIST: f32 = 640.0;
 const CARET_GLIDE_SETTLE_EPS: f32 = 0.2;
 /// 菜单及快速打开面板高亮选中条滑动的过渡时长（附带首帧 25% 前导跃迁）。
 pub(super) const MENU_PILL_GLIDE: Duration = Duration::from_millis(100);
+/// How long the digits of the large number roll.
+const NUMBER_ROLL: Duration = Duration::from_millis(460);
 
 /// 返回浮层卡片（设置、`Ctrl+P` 面板、输入条）出现、消失途中的（不透明度，缩放）。
 ///
@@ -486,6 +488,7 @@ impl App {
             || self.motion.picker_pill.get().animating()
             || self.motion.popup_pill.get().animating()
             || self.motion.sidebar_pill.get().animating()
+            || self.motion.number_roll.get().animating()
             || self.preview.pdf.zoom_motion.is_some()
             || self.preview.picture_view.zoom_motion.is_some()
             || self.preview.pdf.strip_motion.is_some()
@@ -687,6 +690,92 @@ pub(crate) struct Motions {
     pub(crate) popup_pill: std::cell::Cell<MenuPillGlide>,
     /// 侧栏文件树/文档列表当前选中高亮条的平滑滑动状态。
     pub(crate) sidebar_pill: std::cell::Cell<MenuPillGlide>,
+    /// The large number at the head of the page.
+    pub(crate) number_roll: std::cell::Cell<NumberRoll>,
+}
+
+/// The page a large number belongs to. Its digits only roll on within the same page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NumberPlace {
+    Day,
+    Calendar,
+    Tasks,
+    Notes,
+}
+
+/// How a digit of the large number is drawn at this moment.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct RollingDigit {
+    pub(crate) digit: char,
+    /// The digit that leaves, if this one is new.
+    pub(crate) old: Option<char>,
+    /// From 0 (`old` is still there) to 1 (only `digit` is).
+    pub(crate) progress: f32,
+}
+
+/// Rolls the digits of the large number at the head of a page when it changes.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct NumberRoll {
+    /// Where it stands, the number, and what tells which way it goes.
+    shown: Option<(NumberPlace, usize, i64)>,
+    from: usize,
+    pub(crate) goes_up: bool,
+    clock: Option<Clock>,
+}
+
+impl NumberRoll {
+    pub(crate) fn animating(&self) -> bool {
+        self.clock.is_some_and(|clock| !clock.done())
+    }
+
+    /// Notes what stands there now, and returns its digits. `order` grows with what comes later.
+    pub(crate) fn step(
+        &mut self,
+        place: NumberPlace,
+        number: usize,
+        order: i64,
+        animate: bool,
+    ) -> Vec<RollingDigit> {
+        match self.shown {
+            Some((at, from, before)) if at == place && animate => {
+                if from != number {
+                    self.from = from;
+                    self.goes_up = order > before;
+                    self.clock = Some(Clock::new(NUMBER_ROLL));
+                }
+            }
+            _ => self.clock = None,
+        }
+        self.shown = Some((place, number, order));
+
+        let new = number.to_string();
+        let Some(clock) = self.clock.filter(|clock| !clock.done()) else {
+            return (new.chars())
+                .map(|digit| RollingDigit {
+                    digit,
+                    old: None,
+                    progress: 1.0,
+                })
+                .collect();
+        };
+        let old = format!("{:>1$}", self.from, new.len());
+        let old = &old[old.len() - new.len()..];
+        (new.chars().zip(old.chars()).enumerate())
+            .map(|(i, (digit, old))| {
+                // Each digit starts a little after the one before it, and all rest before the end.
+                let t = ((clock.linear() - 0.08 * i as f32) / 0.8).clamp(0.0, 1.0);
+                RollingDigit {
+                    digit,
+                    old: (old != digit && old != ' ').then_some(old),
+                    progress: if old == digit {
+                        1.0
+                    } else {
+                        1.0 - (1.0 - t).powi(3)
+                    },
+                }
+            })
+            .collect()
+    }
 }
 
 /// 编辑器主光标位置与高度的指数平滑状态。

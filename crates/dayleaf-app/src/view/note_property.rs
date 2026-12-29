@@ -99,7 +99,16 @@ pub(super) fn draw(app: &mut App, frame: &mut Frame<'_>) {
                 FontKind::Mono,
                 size,
             );
-            super::fields::draw_area_field(app, frame, field, &mut text, wrap, placeholder, focused)
+            super::fields::draw_area_field(
+                app,
+                frame,
+                field,
+                &mut text,
+                wrap,
+                placeholder,
+                focused,
+                &[],
+            )
         } else {
             let m = frame.metrics(inline_font, inline_size);
             let baseline = anchor.y + (anchor.h + m.ascent - m.descent) * 0.5;

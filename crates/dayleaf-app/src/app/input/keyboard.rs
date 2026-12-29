@@ -220,7 +220,6 @@ impl App {
             }
             Focus::Capture => self.on_key_capture(event, base, cmd),
             Focus::TaskInline => self.on_key_task_inline(event, base, cmd),
-            Focus::Entry => self.on_key_entry(event, base, cmd),
         }
     }
 

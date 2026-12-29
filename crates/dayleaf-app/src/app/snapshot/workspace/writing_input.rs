@@ -88,7 +88,8 @@ fn capture_takes_lines_and_input_method_text_and_closes_from_the_inside_out() {
     assert_eq!(app.state.capture_draft, "第一行");
     app.send_capture(true);
 
-    // A line break still goes in after something was sent.
+    // A line break goes in with Shift+Enter in Note mode.
+    app.set_capture_mode(CaptureMode::Note);
     app.on_ime(Ime::Commit("甲".into()));
     app.pointer.modifiers = winit::keyboard::ModifiersState::SHIFT;
     named(&mut app, NamedKey::Enter);
@@ -109,6 +110,18 @@ fn capture_takes_lines_and_input_method_text_and_closes_from_the_inside_out() {
     named(&mut app, NamedKey::Escape);
     assert!(!app.writing.capture.open);
     assert_eq!(app.state.capture_draft, "甲\n乙");
+}
+
+#[test]
+fn n_key_opens_capture_on_area_page() {
+    let root = build_demo_notebook("n-key-capture");
+    let mut app = new_demo_app(&root, false);
+    app.go_writing_area(WritingArea::Tasks);
+    app.focus = Focus::Editor;
+    app.pointer.modifiers = Default::default();
+    assert!(!app.writing.capture.open);
+    key(&mut app, Key::Character("n".into()));
+    assert!(app.writing.capture.open);
 }
 
 #[test]
@@ -137,14 +150,14 @@ fn several_cursors_and_bookmarks_belong_to_the_source() {
     let mut app = new_demo_app(&root, false);
     let day = local_today();
 
-    // On a day page shown as a note, the key goes to the line to write in and back.
+    // On a day page shown as a note, the key opens the add panel.
     app.open_day(day, false);
     paint(&mut app);
     app.set_preview_mode(PreviewMode::Preview);
     app.focus = Focus::Editor;
     assert!(press(&mut app, &["ctrl", "alt"], KeyCode::Down));
-    assert_eq!(app.focus, Focus::Entry);
-    assert!(press(&mut app, &["ctrl", "alt"], KeyCode::Up));
+    assert_eq!(app.focus, Focus::Capture);
+    app.close_capture();
     assert_eq!(app.focus, Focus::Editor);
     assert!(!app.editor.active().unwrap().has_cursors());
 

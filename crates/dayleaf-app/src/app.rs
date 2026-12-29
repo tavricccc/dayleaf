@@ -298,8 +298,6 @@ pub enum Focus {
     Capture,
     /// The text of a todo, edited in its row.
     TaskInline,
-    /// The line to write in on Today and Tasks.
-    Entry,
 }
 
 impl Focus {

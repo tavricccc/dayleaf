@@ -268,8 +268,10 @@ pub struct FontSet<'a> {
     pub ui: &'a [FontSpec],
     /// Markdown 正文字体。
     pub body: &'a [FontSpec],
-    /// Markdown 标题字体。
+    /// 标题字体。
     pub heading: &'a [FontSpec],
+    /// 细体展示数字字体（未设置时回退到界面字体）。
+    pub display: &'a [FontSpec],
     /// 正文中日韩文字优先字体。
     pub body_cjk: &'a [FontSpec],
     /// 标题中日韩文字优先字体。

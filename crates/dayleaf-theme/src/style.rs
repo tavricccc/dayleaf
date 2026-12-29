@@ -53,9 +53,9 @@ pub struct TypesetStyle {
 }
 
 impl TypesetStyle {
-    /// Built-in "Dayleaf 紙" typography, in the proportions of the iOS app.
+    /// Minimal design typography (`docs/design/README.md`).
     pub const SHEET: Self = Self {
-        font_size: 16.5,
+        font_size: 17.0,
         line_height: 1.85,
         paragraph_gap: 0.5,
         content_width: 760.0,
@@ -70,21 +70,21 @@ impl TypesetStyle {
         quote_bar_width: 3.0,
         quote_indent: 14.0,
         inline_code_scale: 0.86,
-        inline_code_radius: 5.0,
+        inline_code_radius: 6.0,
         code_scale: 0.86,
         code_line_height: 1.45,
-        code_radii: [18.0, 6.0, 18.0, 6.0],
+        code_radii: [12.0, 12.0, 12.0, 12.0],
         table_scale: 0.875,
-        table_radii: [14.0, 5.0, 14.0, 5.0],
+        table_radii: [12.0, 12.0, 12.0, 12.0],
         list_gap: 0.0,
-        hr_height: 2.0,
+        hr_height: 1.0,
     };
 }
 
 const fn heading(scale: f32) -> HeadingStyle {
     HeadingStyle {
         scale,
-        weight: 700,
+        weight: 500,
         line_height: 1.32,
         // A heading belongs to what follows it.
         margin_top: 1.1,
