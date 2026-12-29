@@ -47,7 +47,7 @@ struct InsertLabel: View {
     }
 }
 
-/// The four places of the app as a floating glass capsule (icons only, no text) at the bottom left,
+/// The three places of the app as a floating glass capsule (icons only, no text) at the bottom left,
 /// and the round glass plus button at the bottom right.
 struct TabBar: View {
     /// What the screens above keep free for it at their end.
@@ -153,8 +153,7 @@ struct FloatingPlusButton: View {
 extension Library.Tab {
     var title: String {
         switch self {
-        case .today: "今天"
-        case .calendar: "日曆"
+        case .today: "主頁"
         case .tasks: "待辦"
         case .notes: "筆記"
         }
@@ -162,8 +161,7 @@ extension Library.Tab {
 
     var chosenSymbol: String {
         switch self {
-        case .today: "leaf.fill"
-        case .calendar: "calendar"
+        case .today: "calendar"
         case .tasks: "checkmark.circle.fill"
         case .notes: "note.text"
         }
@@ -171,8 +169,7 @@ extension Library.Tab {
 
     var symbol: String {
         switch self {
-        case .today: "leaf"
-        case .calendar: "calendar"
+        case .today: "calendar"
         case .tasks: "checkmark.circle"
         case .notes: "note.text"
         }

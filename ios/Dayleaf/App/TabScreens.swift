@@ -25,7 +25,6 @@ struct TabScreens: View {
             Group {
                 switch tab {
                 case .today: TodayScreen()
-                case .calendar: CalendarView()
                 case .tasks: TasksView()
                 case .notes: LibraryView(folder: nil, zoom: zoom)
                 }
@@ -37,6 +36,11 @@ struct TabScreens: View {
                     switch step.route {
                     case .folder(let path): LibraryView(folder: path, zoom: zoom).zooms(from: path, in: zoom)
                     case .search: SearchView()
+                    case .diary:
+                        if let diary = library.diary {
+                            NoteScreen(document: diary, day: library.day, inFolder: true)
+                                .onDisappear { library.putAwayDiary() }
+                        }
                     case .note(let id):
                         NoteDestination(document: library.document?.id == id ? library.document : nil, zoom: zoom).id(id)
                     }

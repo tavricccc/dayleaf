@@ -26,13 +26,43 @@ struct LibraryView: View {
 
     private var isRoot: Bool { folder == nil }
     private var isSelecting: Bool { selection != nil }
-    private var all: [Note] { library.notes(below: folder).filter(\.isOwn) }
+    private var isDiary: Bool { folder == Day.Part.diary.folder }
+    private var todayPath: String { Day.path(for: .now) }
+    private var today: Note {
+        let path = todayPath
+        return library.notes.first { $0.id == path } ??
+            Note(id: path, excerpt: "今天過得怎麼樣？", modified: .now)
+    }
 
-    /// Those of the diary have nothing to show here, unless other notes were put there.
-    private var folders: [String] {
-        library.folders(in: folder).filter { path in
-            !Day.Part.allCases.contains { $0.folder == path } || library.notes(below: path).contains(where: \.isOwn)
+    private func contents(of path: String?) -> [Note] {
+        library.notes(below: path).filter {
+            $0.isOwn || (path == Day.Part.diary.folder && Day.date(of: $0.id) != nil)
         }
+    }
+
+    private var all: [Note] {
+        let items = contents(of: folder)
+        guard isDiary else { return items }
+        let path = todayPath
+        return items.filter { $0.id != path }.sorted { $0.id > $1.id }
+    }
+
+    private var folders: [String] {
+        let paths = library.folders(in: folder).filter { path in
+            path != Day.Part.thoughts.folder || library.notes(below: path).contains(where: \.isOwn)
+        }
+        guard isRoot, !paths.contains(Day.Part.diary.folder) else { return paths }
+        return [Day.Part.diary.folder] + paths
+    }
+
+    private var todayButton: some View {
+        Button { library.open(todayPath) } label: {
+            if listMode { NoteRow(note: today, showsFolder: false) }
+            else { NoteCard(note: today, zoom: zoom) }
+        }
+        .buttonStyle(PressStyle())
+        .disabled(isSelecting)
+        .accessibilityLabel("今天的日記")
     }
 
     /// Notes of the cards: those right here, pinned ones first.
@@ -96,6 +126,7 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 18) {
                 syncProblem
                 LazyVGrid(columns: columns, spacing: 18) {
+                    if isDiary { todayButton }
                     ForEach(folders, id: \.self) { folderCard($0).transition(appearing) }
                     ForEach(notes) { noteCard($0).transition(appearing) }
                 }
@@ -114,7 +145,7 @@ struct LibraryView: View {
     }
 
     private func folderCard(_ path: String) -> some View {
-        let inside = library.notes(below: path).filter(\.isOwn)
+        let inside = contents(of: path)
         let count = inside.count
         let name = (path as NSString).lastPathComponent
         return Button { tap(path) { library.folder = path } } label: {
@@ -182,6 +213,7 @@ struct LibraryView: View {
 
     private var rows: some View {
         List {
+            if isDiary { todayButton.listRowBackground(theme.panel) }
             if !folders.isEmpty {
                 Section { ForEach(folders, id: \.self) { folderRow($0) } }
                     .listRowBackground(theme.panel)
@@ -223,7 +255,7 @@ struct LibraryView: View {
     }
 
     private func folderRow(_ path: String) -> some View {
-        let count = library.notes(below: path).count(where: \.isOwn)
+        let count = contents(of: path).count
         return Button { tap(path) { library.folder = path } } label: {
             HStack(spacing: 14) {
                 if let selection { SelectionDot(isOn: selection.contains(path)).transition(.scale) }
@@ -423,7 +455,7 @@ struct LibraryView: View {
     }
 
     @ViewBuilder private var emptyState: some View {
-        if library.isLoaded, folders.isEmpty, all.isEmpty, !isRoot || library.localFiles.isEmpty {
+        if library.isLoaded, !isDiary, folders.isEmpty, all.isEmpty, !isRoot || library.localFiles.isEmpty {
             VStack(spacing: 18) {
                 EmptyMessage("這裡還沒有筆記")
                 Button("新增筆記") { library.create(in: folder) }.buttonStyle(MainButtonStyle())

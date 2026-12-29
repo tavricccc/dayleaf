@@ -42,7 +42,8 @@ final class Capture {
 
     /// Opens the panel with what fits the screen, or with `mode`.
     func open(_ mode: Mode? = nil) {
-        self.mode = mode ?? (library.tab == .tasks ? .task : library.tab == .notes ? .note : .day)
+        let tasks = library.tab == .tasks || (library.tab == .today && !library.showsDiary)
+        self.mode = mode ?? (tasks ? .task : library.tab == .notes ? .note : .day)
         isOpen = true
     }
 
@@ -106,7 +107,6 @@ final class Capture {
         guard library.document == nil, !library.isSearching else { return nil }
         switch library.tab {
         case .today: return library.diary == nil ? nil : library.day
-        case .calendar: return library.calendarDay
         default: return nil
         }
     }
@@ -121,7 +121,7 @@ final class Capture {
     }
 
     private func isOnScreen(_ day: Date) -> Bool {
-        library.current.map { $0 === library.diary } == true && Day.isSame(library.day, day)
+        shownDay.map { Day.isSame($0, day) && !library.showsDiary } == true
     }
 
     /// Goes on in a note of its own, on the whole screen.

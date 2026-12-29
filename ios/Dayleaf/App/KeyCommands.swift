@@ -73,7 +73,7 @@ struct KeyCommands: Commands {
     /// Goes to another day while one is on screen.
     private func turn(by days: Int) {
         if let day = library.place.day, library.document == nil, !library.isSearching {
-            leave { library.open(day: Day.adding(days, to: day)) }
+            leave { _ = library.show(day: Day.adding(days, to: day)) }
         }
     }
 

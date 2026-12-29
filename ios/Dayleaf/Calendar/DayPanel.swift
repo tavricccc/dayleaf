@@ -9,10 +9,7 @@ struct DayPanel: View {
     var body: some View {
         let thoughts = library.thoughts(on: day)
         VStack(alignment: .leading, spacing: 0) {
-            Rectangle().fill(theme.line).frame(height: 1)
-                .padding(.horizontal, TodoRow.boxEdge)
-                .padding(.bottom, 8)
-            DayTodos(day: day, isBesideDiary: true)
+            DayTodos(day: day)
             if !thoughts.isEmpty {
                 Rectangle().fill(theme.line).frame(height: 1)
                     .padding(.horizontal, TodoRow.boxEdge)
@@ -24,21 +21,6 @@ struct DayPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("dayPanel")
-    }
-}
-
-/// The same beside the diary, right of a hairline.
-struct DaySide: View {
-    let day: Date
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Rectangle().fill(theme.line).frame(width: 1)
-            ScrollView { DayPanel(day: day).padding(.horizontal, 12).padding(.vertical, 8) }
-                .scrollBounceBehavior(.basedOnSize)
-        }
-        .frame(width: 340)
     }
 }
 
@@ -60,16 +42,13 @@ struct PanelLabel: View {
 /// The tasks of a day.
 struct DayTodos: View {
     let day: Date
-    /// Those in the diary itself are left out where it is on screen.
-    var isBesideDiary = false
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
     /// Ticked off here; they stay where they are until another day is shown.
     @State private var ticked: Set<String> = []
 
     var body: some View {
-        let path = Day.path(for: day)
-        let todos = library.todos.due(on: day, keeping: ticked).filter { !isBesideDiary || $0.note != path }
+        let todos = library.todos.due(on: day, keeping: ticked)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(todos) { todo in
                 TodoRow(todo: todo, day: day) {

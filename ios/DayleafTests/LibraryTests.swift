@@ -305,7 +305,7 @@ final class LibraryTests: XCTestCase {
         capture.text = ""
         let today = Day.path(for: .now, .thoughts)
         try write("早上的日記。", Day.path(for: .now))
-        capture.open()
+        capture.open(.day)
         XCTAssertEqual(capture.mode, .day)
         capture.text = "走廊的聲音"
         capture.send()
@@ -502,7 +502,9 @@ final class LibraryTests: XCTestCase {
         XCTAssertNil(library.document)
         XCTAssertEqual(library.tab, .today)
         XCTAssertEqual(library.day, day)
-        XCTAssertEqual(library.current?.path, diary)
+        XCTAssertFalse(library.showsDiary)
+        XCTAssertNil(library.current)
+        XCTAssertEqual(library.diary?.path, diary)
     }
 
     func testLinksInThoughtsGetTheTitleOfTheirPage() async throws {
@@ -916,9 +918,38 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(Set(library.notes.filter(\.isOwn).map(\.id)), ["a.md", "日記/a.md"])
     }
 
+    func testHomeAndDiaryFolder() async throws {
+        let today = Day.start(of: .now)
+        let yesterday = Day.adding(-1, to: today)
+        library.addTasks("逾期", day: yesterday)
+        library.addTasks("未安排")
+        library.addTasks("散步", day: today)
+        await library.refresh()
+        library.showDay()
+        XCTAssertFalse(library.showsDiary)
+        XCTAssertEqual(library.todos.due(on: today).count, 2)
+        XCTAssertEqual(MonthFacts(library).open(on: today), 2)
+        XCTAssertTrue(library.show(day: yesterday))
+        library.setDiaryVisible(true)
+        XCTAssertEqual(library.current?.path, Day.path(for: yesterday))
+        library.setDiaryVisible(false)
+        XCTAssertEqual(library.day, yesterday)
+        XCTAssertNil(library.current)
+
+        library.open(folder: Day.Part.diary.folder)
+        library.open(Day.path(for: today))
+        XCTAssertTrue(library.show(day: yesterday))
+        XCTAssertEqual(library.routes, [.folder("日記"), .diary])
+        XCTAssertEqual(library.current?.path, Day.path(for: yesterday))
+        library.show([.folder("日記")])
+        XCTAssertEqual(library.tab, .notes)
+        XCTAssertEqual(library.folder, "日記")
+        XCTAssertNil(library.current)
+    }
+
     /// The names are stored on devices.
     func testPlacesKeepTheirNames() {
-        XCTAssertEqual(Library.Tab.allCases.map(\.rawValue), ["today", "calendar", "tasks", "notes"])
+        XCTAssertEqual(Library.Tab.allCases.map(\.rawValue), ["today", "tasks", "notes"])
         XCTAssertEqual(Library().tab, .today)
     }
 
@@ -931,7 +962,8 @@ final class LibraryTests: XCTestCase {
         library.restore()
         XCTAssertEqual(library.tab, .today)
         XCTAssertNil(library.document)
-        XCTAssertEqual(library.current?.path, Day.path(for: .now))
+        XCTAssertFalse(library.showsDiary)
+        XCTAssertNil(library.current)
 
         library.go(to: .notes)
         library.open("a.md")
@@ -964,9 +996,9 @@ final class LibraryTests: XCTestCase {
         capture.text = "散步"
         capture.send()
         XCTAssertEqual(read(Day.path(for: date, .thoughts))?.hasSuffix(" 散步\n"), true)
-        library.go(to: .calendar)
-        library.calendarDay = date
-        capture.open(.task)
+        library.setDiaryVisible(false)
+        capture.open()
+        XCTAssertEqual(capture.mode, .task)
         capture.text = "買票\n還書 明天"
         capture.send()
         let tomorrow = Day.stamp(of: Day.adding(1, to: .now))
