@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: Dayleaf-windows-x64
           run-id: ${{ inputs.run_id }}
@@ -30,7 +30,7 @@ jobs:
           EXPECTED: ${{ inputs.sha256 }}
         run: |
           $version = (Get-Content VERSION -Raw).Trim()
-          $zip = "portable/Dayleaf-$version-windows-x64-portable.zip"
+          $zip = (Get-ChildItem portable -Recurse -File -Filter "Dayleaf-$version-windows-x64-portable.zip").FullName
           if ((Get-FileHash $zip).Hash -ne $env:EXPECTED) { throw 'Portable checksum mismatch' }
           Expand-Archive $zip portable/app
           $out = 'target/x86_64-pc-windows-msvc/release'
