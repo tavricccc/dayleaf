@@ -129,7 +129,9 @@ impl App {
         }
         if self.area_page_shown() {
             return self.layout.editor.contains(x, y).then(|| {
-                if self.calendar_shown() {
+                if self.home_shown() {
+                    among(Box::new(writing.day.hits.buttons()))
+                } else if self.calendar_shown() {
                     among(Box::new(writing.calendar.hits.buttons()))
                 } else {
                     among(Box::new(writing.tasks.hits.buttons()))
@@ -144,7 +146,7 @@ impl App {
     pub(in crate::app) fn shown_todo_hits(&self) -> &TodoHits {
         if self.tasks_shown() {
             &self.writing.tasks.hits.todos
-        } else if self.calendar_shown() {
+        } else if self.calendar_shown() && !self.home_shown() {
             &self.writing.calendar.hits.todos
         } else {
             &self.writing.day.hits.todos
@@ -200,6 +202,7 @@ impl App {
         // 4. Calendar view.
         if self.calendar_shown() && self.layout.editor.contains(x, y) {
             if button == MouseButton::Left {
+                if self.home_shown() { self.click_day(x,y); return true; }
                 return self.click_calendar(x, y);
             }
             return false;
@@ -275,8 +278,7 @@ impl App {
             PickerPress::Closed => {}
             PickerPress::Handled => return self.request_redraw(),
             PickerPress::Day(date) => {
-                self.writing.capture.day = Some(date);
-                self.writing.capture.choosing = None;
+                self.writing.capture.choose_day(Some(date));
                 return self.request_redraw();
             }
         }
@@ -350,17 +352,11 @@ impl App {
             if rect.contains(x, y) {
                 match action {
                     DayChipAction::Set(date) => {
-                        self.writing.capture.day = if self.writing.capture.day == Some(date) {
-                            None
-                        } else {
-                            Some(date)
-                        };
-                        self.writing.capture.choosing = None;
+                        self.writing.capture.choose_day(Some(date));
                     }
                     DayChipAction::OpenPicker => self.open_capture_day_picker(),
                     DayChipAction::Clear => {
-                        self.writing.capture.day = None;
-                        self.writing.capture.choosing = None;
+                        self.writing.capture.choose_day(None);
                     }
                     DayChipAction::ReopenDayChoice => {
                         self.writing.capture.choosing = Some(CaptureChoice::Day);
@@ -512,21 +508,91 @@ impl App {
         true
     }
 
+    fn visible_day(&self) -> DateKey {
+        if self.home_shown() { self.writing.day.selected } else { active_diary_day(self) }.unwrap_or_else(local_today)
+    }
+
+    fn select_day(&mut self, day: DateKey) {
+        if self.home_shown() { self.show_day_tasks(day); } else { self.open_day(day,false); }
+    }
+
+    fn expand_week(&mut self, expanded: bool) {
+        let value = if expanded { 1.0 } else { 0.0 };
+        let delta = self.writing.day.reveal - value;
+        self.writing.day.expanded = expanded;
+        self.writing.day.reveal = value;
+        self.writing.day.motion = if self.home_shown() {
+            self.clock(std::time::Duration::from_millis(190)).map(|clock| (0.0,delta,clock))
+        } else { None };
+        self.relayout();
+        self.request_redraw();
+    }
+
+    fn step_week(&mut self, by: i64) {
+        let day = self.visible_day();
+        let target = if self.writing.day.expanded {
+            let first = day.start_of_month();
+            let month = if by<0 {first.add_days(-1).start_of_month()} else {first.add_days(32).start_of_month()};
+            month.add_days(i64::from(day.day.min(dayleaf_markdown::daily::days_in_month(month.year, month.month))-1))
+        } else { day.add_days(by*7) };
+        let hits = &self.writing.day.hits;
+        let w = (hits.next_week.x-hits.prev_week.right()).max(0.0);
+        let shift = self.writing.day.shift + w*by as f32;
+        self.writing.day.shift = 0.0;
+        self.writing.day.motion = self.clock(std::time::Duration::from_millis(200)).map(|clock| (shift,0.0,clock));
+        self.select_day(target);
+    }
+
+    pub(in crate::app) fn drag_week(&mut self, x:f32, y:f32, release:bool) -> bool {
+        let Some((sx,sy,day)) = self.writing.day.drag else {return false;};
+        let (dx,dy) = (x-sx,y-sy);
+        let state = &mut self.writing.day;
+        if release {state.drag=None;}
+        if dx.abs().max(dy.abs()) < 5.0 {
+            state.shift=0.0;
+            state.reveal=if state.expanded {1.0} else {0.0};
+            if release {self.select_day(day);}
+        } else if dx.abs() > dy.abs() {
+            let w = (state.hits.next_week.x-state.hits.prev_week.right()).max(1.0);
+            state.reveal=if state.expanded {1.0} else {0.0};
+            state.shift = dx.clamp(-w,w);
+            if release {
+                if dx.abs() > (w*0.2).min(78.0) {self.step_week(if dx<0.0 {1} else {-1});}
+                else {
+                    state.shift=0.0;
+                    self.writing.day.motion = self.clock(std::time::Duration::from_millis(140)).map(|clock| (dx,0.0,clock));
+                }
+            }
+        } else {
+            state.shift=0.0;
+            state.reveal = ((if state.expanded {1.0_f32} else {0.0})+dy/200.0).clamp(0.0,1.0);
+            let expanded = state.reveal >= 0.5;
+            if release {self.expand_week(expanded);} else if !self.home_shown() {self.relayout();}
+        }
+        self.request_redraw();
+        true
+    }
+
     /// Press on the week above an open day or on the panel beside it.
     fn click_day(&mut self, x: f32, y: f32) {
         let hits = self.writing.day.hits.clone();
         if self.press_todos(&hits.todos, x, y) {
             return;
         }
-        let day = &mut self.writing.day;
-        if hits.prev_week.contains(x, y) {
-            day.week_offset = (day.week_offset - 1).max(-5200);
-        } else if hits.next_week.contains(x, y) {
-            day.week_offset = (day.week_offset + 1).min(5200);
+        let current = self.visible_day();
+        if hits.tasks.contains(x,y) {
+            if !self.home_shown() { self.show_day_tasks(current); }
+        } else if hits.diary.contains(x,y) {
+            if self.home_shown() { self.open_day(current,true); }
+        } else if hits.month_toggle.contains(x,y) {
+            self.expand_week(!self.writing.day.expanded);
+        } else if hits.prev_week.contains(x,y) || hits.next_week.contains(x,y) {
+            self.step_week(if hits.prev_week.contains(x,y) {-1} else {1});
         } else if hits.back_to_today.contains(x, y) {
-            self.open_day(local_today(), false);
+            self.select_day(local_today());
         } else if let Some(&(_, day)) = hits.week_days.iter().find(|(r, _)| r.contains(x, y)) {
-            self.open_day(day, false);
+            self.writing.day.motion = None;
+            self.writing.day.drag = Some((x,y,day));
         } else if let Some((_, url)) = hits.links.iter().find(|(r, _)| r.contains(x, y)) {
             if let Err(error) = crate::system::open_url(url) {
                 self.flash(error.to_string());
@@ -544,6 +610,7 @@ impl App {
                 "1" => Some(CaptureMode::Thoughts),
                 "2" => Some(CaptureMode::Task),
                 "3" => Some(CaptureMode::Note),
+                "4" => Some(CaptureMode::Folder),
                 _ => None,
             };
             if let Some(mode) = mode {
@@ -645,6 +712,24 @@ impl App {
             self.open_capture(None);
             return;
         }
+        if self.home_shown() {
+            match &event.logical_key {
+                Key::Named(NamedKey::ArrowLeft) => self.select_day(self.visible_day().add_days(-1)),
+                Key::Named(NamedKey::ArrowRight) => self.select_day(self.visible_day().add_days(1)),
+                Key::Named(NamedKey::PageUp) => self.step_week(-1),
+                Key::Named(NamedKey::PageDown) => self.step_week(1),
+                Key::Named(NamedKey::Home) => self.select_day(local_today()),
+                Key::Named(NamedKey::Enter) => self.open_day(self.visible_day(),true),
+                Key::Named(NamedKey::ArrowUp | NamedKey::ArrowDown) => {
+                    let dy = if event.logical_key == Key::Named(NamedKey::ArrowUp) {-48.0} else {48.0};
+                    let state = &mut self.writing.day;
+                    state.panel_scroll=(state.panel_scroll+dy).clamp(0.0,state.panel_max_scroll);
+                    self.request_redraw();
+                }
+                _=>{}
+            }
+            return;
+        }
         if self.calendar_shown() {
             match &event.logical_key {
                 Key::Named(NamedKey::ArrowLeft | NamedKey::PageUp) => self.turn_month(-1),
@@ -710,7 +795,7 @@ impl App {
         if !self.writing_workspace() || self.writing_covered(x, y) {
             return false;
         }
-        if self.layout.day_panel.contains(x, y) {
+        if self.layout.day_panel.contains(x, y) || (self.home_shown() && self.layout.editor.contains(x,y)) {
             let day = &mut self.writing.day;
             day.panel_scroll = (day.panel_scroll - dy).clamp(0.0, day.panel_max_scroll);
             self.request_redraw();
@@ -733,7 +818,7 @@ impl App {
     /// The place that what is on screen belongs to.
     pub(crate) fn writing_place(&self) -> WritingArea {
         if self.writing.area_active {
-            self.writing.area
+            if self.writing.area==WritingArea::Calendar {WritingArea::Today} else {self.writing.area}
         } else if active_diary_day(self).is_some() {
             WritingArea::Today
         } else {

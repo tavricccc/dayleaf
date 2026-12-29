@@ -1,6 +1,8 @@
 //! Quick-capture floating panel state machine (`CapturePanel`, matching `ios/Dayleaf/Core/Capture.swift`).
 
 use std::path::Path;
+use dayleaf_i18n::t;
+use dayleaf_markdown::task_words::read_task;
 
 use dayleaf_markdown::daily::{DateKey, DayPart, Thought, append_blocks, day_path};
 use dayleaf_markdown::todos::Todo;
@@ -25,16 +27,18 @@ pub(crate) enum CaptureMode {
     Task,
     /// New note (or append to today's diary when inside the `日記` folder).
     Note,
+    Folder,
 }
 
 impl CaptureMode {
-    pub(crate) const ALL: [Self; 3] = [Self::Thoughts, Self::Task, Self::Note];
+    pub(crate) const ALL: [Self; 4] = [Self::Thoughts, Self::Task, Self::Note, Self::Folder];
 
     pub fn title_zh_tw(self) -> &'static str {
         match self {
             Self::Thoughts => "隨手記",
-            Self::Task => "待辦",
-            Self::Note => "筆記",
+            Self::Task => t!("writing-area-tasks"),
+            Self::Note => t!("writing-area-notes"),
+            Self::Folder => t!("writing-folder"),
         }
     }
 
@@ -42,7 +46,8 @@ impl CaptureMode {
         match self {
             Self::Thoughts => Self::Task,
             Self::Task => Self::Note,
-            Self::Note => Self::Thoughts,
+            Self::Note => Self::Folder,
+            Self::Folder => Self::Thoughts,
         }
     }
 }
@@ -75,7 +80,7 @@ pub(crate) struct CaptureHits {
     pub field: Rect,
     /// The field that names a new tag, while it is shown.
     pub tag_field: Rect,
-    pub modes: [(Rect, CaptureMode); 3],
+    pub modes: [(Rect, CaptureMode); 4],
     pub delete_btn: Rect,
     pub day_toggle: Rect,
     pub tag_toggle: Rect,
@@ -125,6 +130,8 @@ pub(crate) struct CaptureState {
     pub open: bool,
     pub mode: CaptureMode,
     pub input: TextField,
+    pub folder_input: TextField,
+    pub manual_day: bool,
     pub day: Option<DateKey>,
     pub tags: Vec<String>,
     pub editing_todo: Option<Todo>,
@@ -142,6 +149,16 @@ pub(crate) struct CaptureState {
 }
 
 impl CaptureState {
+    pub(crate) fn task_day(&self) -> Option<DateKey> {
+        if self.manual_day {self.day} else {read_task(self.input.text(),local_today()).day.or(self.day)}
+    }
+
+    pub(crate) fn choose_day(&mut self, day:Option<DateKey>) {
+        self.day=day;
+        self.manual_day=true;
+        self.choosing=None;
+    }
+
     pub(crate) fn is_changing(&self) -> bool {
         self.editing_todo.is_some() || self.editing_thought.is_some()
     }
@@ -187,7 +204,7 @@ impl App {
         self.tasks_shown()
             || self.calendar_shown()
             || self.library_shown()
-            || self.layout.day_panel.h > 0.0
+            || self.layout.day_header.h > 0.0
     }
 
     /// Open the quick capture panel.
@@ -210,7 +227,7 @@ impl App {
             let text = self.writing.capture.input.text().to_owned();
             self.writing.capture.input = TextField::with_text(&text, true);
         }
-        self.writing.capture.mode = mode.unwrap_or(if self.tasks_shown() {
+        self.writing.capture.mode = mode.unwrap_or(if self.tasks_shown() || self.home_shown() {
             CaptureMode::Task
         } else if self.calendar_shown() {
             CaptureMode::Thoughts
@@ -219,9 +236,11 @@ impl App {
         } else {
             CaptureMode::Thoughts
         });
-        // A thought or task goes to the day on screen.
-        self.writing.capture.thought_day =
-            active_diary_day(self).filter(|_| !self.writing.area_active);
+        self.writing.capture.thought_day = if self.home_shown() {self.writing.day.selected}
+            else if self.calendar_shown() {self.writing.calendar.chosen}
+            else {active_diary_day(self).filter(|_| !self.writing.area_active)};
+        self.writing.capture.manual_day = false;
+        self.writing.capture.day = self.writing.capture.thought_day;
         self.reveal_capture();
         self.writing.capture.choosing = None;
         self.writing.capture.day_picker = None;
@@ -246,6 +265,7 @@ impl App {
     pub(crate) fn open_capture_edit_todo(&mut self, todo: Todo) {
         self.writing.capture.prev_focus = Some(self.focus);
         self.writing.capture.input = TextField::with_text(&todo.body, false);
+        self.writing.capture.manual_day = false;
         self.writing.capture.day = todo.day;
         self.writing.capture.tags = todo.tags.clone();
         self.writing.capture.editing_todo = Some(todo);
@@ -258,6 +278,9 @@ impl App {
 
     /// Close the quick capture panel, preserving unsent draft text.
     pub(crate) fn close_capture(&mut self) {
+        if self.writing.capture.mode == CaptureMode::Folder {
+            self.set_capture_mode(CaptureMode::Note);
+        }
         let was_changing = self.writing.capture.is_changing();
         if !was_changing {
             self.persist_capture_draft();
@@ -285,7 +308,7 @@ impl App {
 
     /// Sync unsent draft text into `state.capture_draft`.
     pub(crate) fn persist_capture_draft(&mut self) {
-        if self.writing.capture.is_changing() {
+        if self.writing.capture.is_changing() || self.writing.capture.mode == CaptureMode::Folder {
             return;
         }
         let text = self.writing.capture.input.text().to_owned();
@@ -301,10 +324,34 @@ impl App {
         if text.is_empty() {
             return;
         }
+        if self.writing.capture.mode == CaptureMode::Folder {
+            let Some(root) = self.library_root().map(Path::to_path_buf) else {return;};
+            if text.contains(['/',char::from(92),'\n','\r',':']) || text.ends_with('.') {
+                self.flash(t!("workspace-tree-invalid-name"));
+                return;
+            }
+            let dir = root.join(self.capture_target_folder());
+            match dayleaf_editor::create_at(&root,&dir,&text,dayleaf_editor::EntryKind::Dir,&[]) {
+                Ok(path) => {
+                    if let Some(ws) = &mut self.editor.workspace {ws.created(&path);}
+                    self.notebook_search_changed(false,std::slice::from_ref(&path));
+                    self.picker_touched(vec![path]);
+                    self.writing.capture.input=TextField::default();
+                    self.close_capture();
+                    self.refresh_library();
+                    self.relayout();
+                }
+                Err(err) => self.flash(err.to_string()),
+            }
+            return;
+        }
         if let Some(todo) = self.writing.capture.editing_todo.clone() {
-            let tags = self.writing.capture.tags.clone();
-            let day = self.writing.capture.day;
-            self.update_writing_todo(&todo, &text, &tags, day);
+            let parsed = read_task(&text,local_today());
+            if parsed.body.is_empty() {return;}
+            let mut tags = self.writing.capture.tags.clone();
+            let day = self.writing.capture.task_day();
+            for tag in parsed.tags {if !tags.contains(&tag) {tags.push(tag);}}
+            self.update_writing_todo(&todo, &parsed.body, &tags, day);
             self.close_capture();
             return;
         }
@@ -318,7 +365,7 @@ impl App {
         let in_diary = self.capture_in_diary();
         let thought_day = self.writing.capture.thought_day;
         let tags = self.writing.capture.tags.clone();
-        let day = self.writing.capture.day;
+        let day = self.writing.capture.task_day();
 
         let undo: Option<WritingUndo> = match mode {
             CaptureMode::Thoughts => self.jot_thought(&text, thought_day),
@@ -337,13 +384,10 @@ impl App {
                 {
                     merged_tags.push(tag.clone());
                 }
-                let body = if parsed.body.is_empty() {
-                    &text
-                } else {
-                    &parsed.body
-                };
-                self.add_tasks_to_inbox(body, &merged_tags, parsed.day.or(day).or(thought_day))
+                if parsed.body.is_empty() { return; }
+                self.add_tasks_to_inbox(&parsed.body, &merged_tags, day)
             }
+            CaptureMode::Folder => return,
             CaptureMode::Note if in_diary => self.append_text_to_today_diary(&text),
             CaptureMode::Note => self.create_note_from_capture(&text).map(|(_, u)| u),
         };
@@ -355,12 +399,14 @@ impl App {
         self.update_state(|s| s.capture_draft.clear());
 
         if goes_on {
+            self.writing.capture.manual_day=false;
             self.request_redraw();
             return;
         }
 
         let is_seen = match mode {
-            CaptureMode::Task => self.tasks_shown(),
+            CaptureMode::Folder => true,
+            CaptureMode::Task => self.tasks_shown() || (self.home_shown() && day==thought_day),
             CaptureMode::Thoughts => {
                 !self.writing.area_active
                     && active_diary_day(self) == Some(thought_day.unwrap_or_else(local_today))
@@ -375,6 +421,7 @@ impl App {
         if !is_seen {
             let msg = match mode {
                 CaptureMode::Thoughts => "已加到隨手記",
+                CaptureMode::Folder => return,
                 CaptureMode::Task => "已加到待辦",
                 CaptureMode::Note if in_diary => "已放進日記",
                 CaptureMode::Note => "已新增筆記",
@@ -426,6 +473,7 @@ impl App {
         let path = unique_md_path(&dir, &stem);
         let snap = write_with_undo(&path, &titled).ok()?;
         self.refresh_writing_index();
+        self.refresh_library();
         Some((path, WritingUndo { files: vec![snap] }))
     }
 
@@ -460,7 +508,11 @@ impl App {
 
     /// Switch what is being written, back to its text.
     pub(crate) fn set_capture_mode(&mut self, mode: CaptureMode) {
-        self.writing.capture.mode = mode;
+        let state = &mut self.writing.capture;
+        if (state.mode == CaptureMode::Folder) != (mode==CaptureMode::Folder) {
+            std::mem::swap(&mut state.input,&mut state.folder_input);
+        }
+        state.mode = mode;
         self.close_capture_options();
     }
 
@@ -476,7 +528,7 @@ impl App {
 
     /// Open the graphical day picker inside the capture panel.
     pub(crate) fn open_capture_day_picker(&mut self) {
-        let seed = self.writing.capture.day.unwrap_or_else(local_today);
+        let seed = self.writing.capture.task_day().unwrap_or_else(local_today);
         let simple = to_simple_date(seed);
         self.writing.capture.day_picker = Some((simple.year, simple.month));
         self.request_redraw();

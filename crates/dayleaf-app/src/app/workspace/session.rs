@@ -229,7 +229,7 @@ impl App {
         self.register_opened_workspace(&root);
         // The day starts on today's page; what was open before waits in the background.
         if self.notebook_sidebar() {
-            self.open_day(crate::app::workspace::writing::local_today(), false);
+            self.show_day_tasks(crate::app::workspace::writing::local_today());
         }
         if self.panels.sidebar.view == SidebarView::Outline {
             self.sync_outline(Instant::now());

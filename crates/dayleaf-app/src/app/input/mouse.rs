@@ -43,6 +43,7 @@ impl App {
     pub(in crate::app) fn on_mouse_up(&mut self, button: MouseButton) {
         self.pointer.drag_scrolled_at = None;
         if button == MouseButton::Left {
+            if self.drag_week(self.pointer.mouse.0,self.pointer.mouse.1,true) { return; }
             self.diagram_view_mouse_up();
             if !self.release_library_card()
                 && let Some(pressed) = self.take_pressed_folder()

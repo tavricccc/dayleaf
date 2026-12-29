@@ -27,6 +27,9 @@ const SMALL_CELL: f32 = 54.0;
 
 /// Draw the Calendar page inside `app.layout.editor`.
 pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
+    if app.home_shown() {
+        return super::day::draw_home(app, frame);
+    }
     let area = app.layout.editor;
     app.writing.calendar.hits = CalendarHits::default();
     if area.w <= 0.0 || area.h <= 0.0 {

@@ -61,7 +61,7 @@ pub(crate) enum SidebarTarget {
 
 #[derive(Default)]
 pub(crate) struct Navigation {
-    pub(crate) areas: [(Rect, super::writing::WritingArea); 4],
+    pub(crate) areas: [(Rect, super::writing::WritingArea); 3],
     pub(crate) cloud_server: Rect,
     pub(crate) cloud_status: Rect,
     pub(crate) files_tab: Rect,

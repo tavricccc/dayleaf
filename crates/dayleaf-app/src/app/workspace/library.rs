@@ -872,11 +872,7 @@ fn home_entries(root: &Path, folder: &Path, options: &ListingOptions) -> io::Res
     let mut entries = sorted_entries(folder, options)?;
     if !options.show_hidden {
         let pictures = dayleaf_editor::paste::assets_folder(Some(root), &root.join("_.md"));
-        // The days have the calendar.
-        let days = root.join(dayleaf_markdown::daily::DayPart::Diary.folder());
-        entries.retain(|entry| {
-            entry.kind != EntryKind::Dir || (entry.path != pictures && entry.path != days)
-        });
+        entries.retain(|entry| entry.kind != EntryKind::Dir || entry.path != pictures);
     }
     Ok(entries)
 }

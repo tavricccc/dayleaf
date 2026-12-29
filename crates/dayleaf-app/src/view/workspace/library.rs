@@ -401,20 +401,16 @@ fn draw_head(
         .filter(|folder| Some(*folder) != root)
         .and_then(Path::parent);
     let Some(parent) = parent else {
-        let count = app.library.cards.len();
+        let count = app.library.cards.iter().filter(|card| matches!(card.content,CardContent::Note(_) | CardContent::PendingNote)).count();
         let line1 = home();
-        let line2 = if folder.is_some() && folder != root {
-            name.clone()
-        } else {
-            "最近修改".to_owned()
-        };
+        let line2 = "";
         draw_hero_header(
             app,
             frame,
             area,
             (NumberPlace::Notes, count, count as i64),
             &line1,
-            &line2,
+            line2,
         );
         let _ = (left, right, TITLE);
         return;
@@ -584,9 +580,9 @@ impl CardBrush<'_> {
             (body.h - 24.0).max(10.0),
         );
         let p1 = Rect::new(
-            body.x + 12.0,
-            body.y + 24.0 + lift * 0.6,
-            (body.w - 24.0).max(10.0),
+            body.x + 7.0,
+            body.y + 18.0 + lift * 0.6,
+            (body.w - 14.0).max(10.0),
             (body.h - 32.0).max(10.0),
         );
         frame.rect_clipped(p2, paper_bg, R_CARD, self.clip);
@@ -610,7 +606,7 @@ impl CardBrush<'_> {
         }
 
         // Front flap.
-        let front_y = body.y + (body.h * 0.44).max(24.0);
+        let front_y = body.y + (body.h * 0.64).max(24.0);
         let front = Rect::new(body.x, front_y, body.w, (body.bottom() - front_y).max(16.0));
         frame.rect_clipped(front, folder_bg, R_FOLDER, self.clip);
         let front_edge =
@@ -627,8 +623,8 @@ impl CardBrush<'_> {
             icons::ui(
                 frame,
                 icon.ui_icon(),
-                (front.x + 22.0, front.y + front.h * 0.5),
-                16.0,
+                (front.x + 19.0, front.y + front.h * 0.5),
+                13.0,
                 if takes {
                     accent.fill
                 } else {

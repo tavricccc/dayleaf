@@ -31,9 +31,13 @@ pub fn read_task(text: &str, today: DateKey) -> TaskWords {
         }
     }
     let body = words.join(" ");
-    let found = FORMS
+    let found = numeric_date(&body,today).map(|(day,range)| {
+        let mut rest = body.clone();
+        rest.replace_range(range,"");
+        (day,rest.split_whitespace().collect::<Vec<_>>().join(" "))
+    }).or_else(|| FORMS
         .iter()
-        .find_map(|form| at_start(&body, today, *form).or_else(|| at_end(&body, today, *form)));
+        .find_map(|form| at_start(&body, today, *form).or_else(|| at_end(&body, today, *form))));
     match found {
         Some((day, body)) => TaskWords {
             body,
@@ -46,6 +50,21 @@ pub fn read_task(text: &str, today: DateKey) -> TaskWords {
             tags,
         },
     }
+}
+
+/// A slash date can be adjacent to Chinese text. Skip fractions inside
+/// longer numbers, paths, date ranges and tags.
+fn numeric_date(text:&str,today:DateKey)->Option<(DateKey,std::ops::Range<usize>)> {
+    let blocked = |c:char| c.is_ascii_alphanumeric() || "/／-–~～#.".contains(c);
+    for (i,ch) in text.char_indices() {
+        if !ch.is_ascii_digit() || text[..i].ends_with(blocked) {continue;}
+        let tail=&text[i..];
+        let Some((Some(day),len))=month_day(tail,today) else {continue;};
+        if tail[..len].contains(['/', '／']) && !tail[len..].starts_with(blocked) {
+            return Some((day,i..i+len));
+        }
+    }
+    None
 }
 
 /// Byte ranges in `text` that [`read_task`] recognizes as `#tags` or a due date.
@@ -77,10 +96,12 @@ pub fn task_accent_ranges(text: &str, today: DateKey) -> Vec<std::ops::Range<usi
 
     let joined_words: Vec<&str> = words.iter().map(|(_, w)| *w).collect();
     let body = joined_words.join(" ");
-    let date_range = FORMS.iter().find_map(|form| {
+    let date_range = words.iter().find_map(|(start,word)| {
+        numeric_date(word,today).map(|(_,r)| start+r.start..start+r.end)
+    }).or_else(|| FORMS.iter().find_map(|form| {
         if let Some((Some(_), len)) = form(&body, today) {
             let rest = &body[len..];
-            if !rest.starts_with(|c: char| c.is_ascii_digit() || c == '/')
+            if !rest.starts_with(|c: char| c.is_ascii_digit() || "/／-–~～".contains(c))
                 && !rest.trim().is_empty()
             {
                 let (start, first) = words[0];
@@ -98,7 +119,7 @@ pub fn task_accent_ranges(text: &str, today: DateKey) -> Vec<std::ops::Range<usi
             }
         }
         None
-    });
+    }));
     if let Some(r) = date_range {
         ranges.push(r);
     }
@@ -156,7 +177,7 @@ const FORMS: [Form; 7] = [
 fn at_start(body: &str, today: DateKey, form: Form) -> Option<(DateKey, String)> {
     let (day, len) = form(body, today)?;
     let rest = &body[len..];
-    if rest.starts_with(|c: char| c.is_ascii_digit() || c == '/') {
+    if rest.starts_with(|c: char| c.is_ascii_digit() || "/／-–~～".contains(c)) {
         return None;
     }
     let rest = rest.trim();
@@ -216,7 +237,7 @@ fn stamp(s: &str, _: DateKey) -> Option<(Option<DateKey>, usize)> {
 /// `1/5`, `1月5日`: this year, or the next when it is over already.
 fn month_day(s: &str, today: DateKey) -> Option<(Option<DateKey>, usize)> {
     let (month, rest) = number(s)?;
-    let rest = rest.strip_prefix(['/', '月'])?;
+    let rest = rest.strip_prefix(['/', '／', '月'])?;
     let (day, rest) = number(rest)?;
     let rest = rest.strip_prefix('日').unwrap_or(rest);
     let of = |year| DateKey::new(year, month, day);
@@ -247,6 +268,20 @@ mod tests {
     /// A Sunday.
     fn today() -> DateKey {
         date("2026-12-27")
+    }
+
+    #[test]
+    fn capture_slash_dates() {
+        for input in ["1/21 開會","開會1／21","開 1/21 會"] {
+            let task=read_task(input,today());
+            assert_eq!(task.day,DateKey::new(2027,1,21));
+            assert_eq!(task.body.replace(' ',""),"開會");
+            assert_eq!(task_accent_ranges(input,today()).len(),1);
+        }
+        assert!(read_task("1/21",today()).body.is_empty());
+        for input in ["1/21-1/23 放假","2/30 訂票","買 1/210","路徑 2026/1/21"] {
+            assert_eq!(read_task(input,today()).day,None);
+        }
     }
 
     #[test]

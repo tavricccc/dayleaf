@@ -56,11 +56,12 @@ impl TodoRows {
         let meta_w: f32 = (meta.iter())
             .map(|(word, _)| frame.measure(FontKind::Ui, SMALL, word) + 10.0)
             .sum();
-        let room = (end - meta_w - text_x).max(60.0);
+        let dated = !editing && todo.day.is_some();
+        let room = (end - if dated {0.0} else {meta_w} - text_x).max(60.0);
         let lines =
             crate::layout::wrap_text(&todo.text, room, |s| frame.measure(FontKind::Ui, TEXT, s));
         let count = if editing { 1 } else { lines.len().max(1) };
-        let h = count as f32 * LINE + PAD * 2.0;
+        let h = count as f32 * LINE + PAD * 2.0 + if dated {20.0} else {0.0};
         let row = Rect::new(self.x - BLEED, y, self.w + BLEED * 2.0, h);
         if row.bottom() < clip.y || row.y > clip.bottom() {
             return h;
@@ -109,7 +110,8 @@ impl TodoRows {
                 frame.rect_clipped(struck, p.text_dim, 0.0, clip);
             }
         }
-        let mut x = end - meta_w;
+        let mut x = if dated {text_x-10.0} else {end-meta_w};
+        let baseline = if dated {baseline + count as f32*LINE - 2.0} else {baseline};
         for (word, color) in &meta {
             x += 10.0;
             x = frame.text(FontKind::Ui, SMALL, x, baseline - 0.6, word, *color, clip);
@@ -124,9 +126,9 @@ impl TodoRows {
         let p = &app.palette;
         let quiet = if todo.done { p.text_dim } else { p.text_muted };
         let mut meta = Vec::new();
-        if let Some(day) = todo.day.filter(|&day| self.on != Some(day)) {
+        if let Some(day) = todo.day {
             let late = !todo.done && day < self.today;
-            let color = if late { p.late_color() } else { quiet };
+            let color = if late { p.late_color() } else if !todo.done && self.on==Some(day) {app.active_accent().text} else { quiet };
             meta.push((day_name(day, self.today), color));
         } else if let Some(tag) = todo.tags.first() {
             meta.push((tag.clone(), quiet));

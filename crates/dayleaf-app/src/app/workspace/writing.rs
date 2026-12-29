@@ -47,7 +47,7 @@ pub(crate) enum WritingArea {
 }
 
 impl WritingArea {
-    pub(crate) const ALL: [Self; 4] = [Self::Today, Self::Calendar, Self::Tasks, Self::Notes];
+    pub(crate) const ALL: [Self; 3] = [Self::Today, Self::Tasks, Self::Notes];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
@@ -60,7 +60,7 @@ impl WritingArea {
 
     pub(crate) const fn icon(self) -> UiIcon {
         match self {
-            Self::Today => UiIcon::Leaf,
+            Self::Today => UiIcon::Calendar,
             Self::Calendar => UiIcon::Calendar,
             Self::Tasks => UiIcon::SquareCheck,
             Self::Notes => UiIcon::FileText,
@@ -324,8 +324,12 @@ impl TasksHits {
 /// The day on screen: its week, and the panel with its tasks and thoughts.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct DayViewState {
-    /// Weeks from the one of the open day.
-    pub week_offset: i64,
+    pub selected: Option<DateKey>,
+    pub expanded: bool,
+    pub drag: Option<(f32, f32, DateKey)>,
+    pub shift: f32,
+    pub reveal: f32,
+    pub motion: Option<(f32, f32, crate::app::animation::Clock)>,
     pub panel_scroll: f32,
     pub panel_max_scroll: f32,
     /// Finished on this visit: a late one stays on today.
@@ -333,8 +337,18 @@ pub(crate) struct DayViewState {
     pub hits: DayViewHits,
 }
 
+impl DayViewState {
+    pub(crate) fn extra_height(&self, height: f32) -> f32 {
+        let fraction = self.reveal + self.motion.map_or(0.0, |(_,dy,clock)| dy*(1.0-clock.progress()));
+        fraction.clamp(0.0,1.0) * (height - 290.0).clamp(100.0,260.0)
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct DayViewHits {
+    pub month_toggle: Rect,
+    pub tasks: Rect,
+    pub diary: Rect,
     pub prev_week: Rect,
     pub next_week: Rect,
     pub back_to_today: Rect,
@@ -347,7 +361,7 @@ pub(crate) struct DayViewHits {
 impl DayViewHits {
     /// Everything that can be pressed, what lies on top first.
     pub(crate) fn buttons(&self) -> impl Iterator<Item = Rect> {
-        [self.prev_week, self.next_week, self.back_to_today]
+        [self.prev_week, self.next_week, self.back_to_today, self.month_toggle, self.tasks, self.diary]
             .into_iter()
             .chain(rects(&self.week_days))
             .chain(self.todos.buttons())
@@ -533,7 +547,7 @@ impl App {
         use std::borrow::Cow;
         if self.editor.active == Some(index) {
             if self.calendar_shown() {
-                return Cow::Borrowed(WritingArea::Calendar.title());
+                return Cow::Borrowed(self.writing.area.title());
             }
             if self.tasks_shown() {
                 return Cow::Borrowed(WritingArea::Tasks.title());
@@ -562,7 +576,7 @@ impl App {
         self.writing_workspace()
             && self.library_root().is_some()
             && self.writing.area_active
-            && self.writing.area == WritingArea::Calendar
+            && matches!(self.writing.area, WritingArea::Today | WritingArea::Calendar)
     }
 
     /// Whether the Tasks area page is currently visible in the main pane.
@@ -588,17 +602,25 @@ impl App {
         self.writing.area_active = false;
     }
 
-    /// The tasks of `day` outside its own diary, where they can be ticked anyway.
+    pub(crate) fn home_shown(&self) -> bool {
+        self.calendar_shown() && self.writing.area == WritingArea::Today
+    }
+
+    pub(crate) fn show_day_tasks(&mut self, date: DateKey) {
+        self.commit_inline_task_edit();
+        self.writing.area = WritingArea::Today;
+        self.writing.area_active = true;
+        self.writing.day.selected = Some(date);
+        self.writing.day.panel_scroll = 0.0;
+        self.writing.day.ticked.clear();
+        self.focus = Focus::Editor;
+        self.refresh_writing_index();
+        self.relayout();
+        self.request_redraw();
+    }
+
     pub(crate) fn day_todos(&self, day: DateKey, today: DateKey) -> Vec<Todo> {
-        let diary = day_path(day, DayPart::Diary);
-        let mut tasks = dayleaf_markdown::todos::due_on(
-            &self.writing.index.todos,
-            day,
-            &self.writing.day.ticked,
-            today,
-        );
-        tasks.retain(|task| task.note != diary);
-        tasks
+        dayleaf_markdown::todos::due_on(&self.writing.index.todos, day, &self.writing.day.ticked, today)
     }
 
     /// Refresh the workspace-wide todos/thoughts/diary index synchronously from disk.
@@ -666,7 +688,7 @@ impl App {
         self.commit_inline_task_edit();
         self.writing.area = area;
         match area {
-            WritingArea::Today => self.open_day(local_today(), false),
+            WritingArea::Today => self.show_day_tasks(local_today()),
             WritingArea::Notes => {
                 self.writing.area_active = false;
                 if self.library_root().is_some() {
@@ -700,7 +722,7 @@ impl App {
         let diary = dayleaf_editor::canonical_path(root).join(day_path(date, DayPart::Diary));
         self.leave_area_page();
         self.writing.area = WritingArea::Today;
-        self.writing.day.week_offset = 0;
+        self.writing.day.selected = Some(date);
         self.writing.day.panel_scroll = 0.0;
         self.writing.day.ticked.clear();
 

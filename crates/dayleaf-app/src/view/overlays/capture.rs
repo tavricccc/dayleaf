@@ -79,14 +79,14 @@ fn option_chips(app: &App) -> Vec<OptionChip> {
                 ("下週一", today.next_monday()),
             ]
             .into_iter()
-            .map(|(label, date)| day(label, capture.day == Some(date), DayChipAction::Set(date)))
+            .map(|(label, date)| day(label, capture.task_day() == Some(date), DayChipAction::Set(date)))
             .collect();
             chips.push(day(
                 "選日期",
                 capture.day_picker.is_some(),
                 DayChipAction::OpenPicker,
             ));
-            if capture.day.is_some() {
+            if capture.task_day().is_some() {
                 chips.push(day("不設日期", false, DayChipAction::Clear));
             }
             chips
@@ -106,7 +106,7 @@ fn option_chips(app: &App) -> Vec<OptionChip> {
             chips
         }
         None => {
-            let date = capture.day.map(|date| {
+            let date = capture.task_day().map(|date| {
                 day(
                     &date.label_zh_tw(today),
                     true,
@@ -251,7 +251,8 @@ pub(crate) fn draw_capture_overlay(app: &mut App, frame: &mut Frame<'_>) {
         FontKind::Ui,
         18.0,
     );
-    let rest = 22.0 + strip_h + 12.0 + BAR_H + 14.0;
+    let extra_bar = if panel_w < 460.0 && !app.writing.capture.is_changing() {42.0} else {0.0};
+    let rest = extra_bar + 22.0 + strip_h + 12.0 + BAR_H + 14.0;
     let room = ((content.h - 32.0 - rest) / AREA_LINE).floor().max(1.0) as usize;
     let least = 2;
     let lines = wrap.lines().max(least).min(MAX_ROWS).min(room);
@@ -288,7 +289,7 @@ pub(crate) fn draw_capture_overlay(app: &mut App, frame: &mut Frame<'_>) {
             .map_or(panel, |(rect, _)| *rect);
         let bounds = day_picker_bounds(anchor.x, anchor, window, showing);
         let (p, accent, mouse) = (app.palette, app.active_accent(), app.mouse());
-        let selected = app.writing.capture.day.map(to_simple_date);
+        let selected = app.writing.capture.task_day().map(to_simple_date);
         let today = to_simple_date(local_today());
         app.writing.capture.hits.day_picker = draw_day_picker(
             frame,
@@ -333,7 +334,7 @@ fn draw_panel(
     };
     let mode = app.writing.capture.mode;
     let is_changing = app.writing.capture.is_changing();
-    let is_empty = input.text().trim().is_empty();
+    let is_empty = input.text().trim().is_empty() || (mode == CaptureMode::Task && dayleaf_markdown::task_words::read_task(input.text(),local_today()).body.is_empty());
     let choosing = app.writing.capture.choosing;
 
     draw_card(frame, &p, panel, PANEL_RADIUS.into(), p.popup_bg.alpha(1.0));
@@ -347,7 +348,8 @@ fn draw_panel(
     hits.field = parts.field;
     let placeholder = match mode {
         CaptureMode::Thoughts => "記下一個念頭…",
-        CaptureMode::Task => "新增待辦（按 Enter 繼續下一件）…",
+        CaptureMode::Task => t!("writing-task-prompt"),
+        CaptureMode::Folder => t!("writing-folder-prompt"),
         CaptureMode::Note => "開始寫一篇新筆記…",
     };
     let accents = if mode == CaptureMode::Task {
@@ -459,6 +461,7 @@ fn draw_panel(
         hits.delete_btn = del;
     } else {
         let mut mx = panel.x + 14.0;
+        let bar_y = if panel.w < 460.0 {bar_y-42.0} else {bar_y};
         let chosen_bg = if p.dark {
             dayleaf_render::Color::hex(0xFFFFFF).alpha(0.11)
         } else {
@@ -467,7 +470,7 @@ fn draw_panel(
         for (i, m) in CaptureMode::ALL.iter().copied().enumerate() {
             let title = m.title_zh_tw();
             let selected = mode == m;
-            let w = frame.measure(FontKind::Ui, 14.0, title) + 24.0;
+            let w = (frame.measure(FontKind::Ui, 14.0, title) + 20.0).min((panel.w-40.0)/4.0);
             let r = Rect::new(mx, bar_y + 4.0, w, 34.0);
             let hovered = r.contains(mouse.0, mouse.1);
             if selected {
@@ -537,7 +540,7 @@ fn draw_panel(
         rx -= 38.0;
 
         let day_btn = Rect::new(rx, bar_y + 3.0, 32.0, 32.0);
-        let day_on = app.writing.capture.day.is_some();
+        let day_on = app.writing.capture.task_day().is_some();
         let day_choosing = choosing == Some(CaptureChoice::Day);
         if day_choosing {
             frame.rect_clipped(day_btn, accent.soft, crate::theme::R_CHIP, panel);

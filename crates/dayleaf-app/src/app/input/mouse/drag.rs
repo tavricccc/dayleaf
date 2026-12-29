@@ -72,6 +72,7 @@ impl App {
         let prev_top = self.pointer.mouse.1 <= TOP_BAR_END + 12.0;
         let prev_header_tools = self.closed_header_tools_present();
         self.pointer.mouse = (x, y);
+        if self.drag_week(x,y,false) { return; }
         // The writing area draws its own hover: only another spot needs another frame.
         if self.writing_spot(x, y) != prev_pointer.and_then(|(px, py)| self.writing_spot(px, py)) {
             self.request_redraw();
