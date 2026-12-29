@@ -349,7 +349,9 @@ impl DayViewState {
 
     pub(crate) fn extra_height(&self, day: DateKey, width: f32, height: f32) -> f32 {
         let first = day.start_of_month();
-        let weeks = (first.weekday_sun0() + dayleaf_markdown::daily::days_in_month(day.year, day.month)).div_ceil(7);
+        let weeks = (first.weekday_sun0()
+            + dayleaf_markdown::daily::days_in_month(day.year, day.month))
+        .div_ceil(7);
         let row = crate::layout::page::week_height(width);
         let full = (row * weeks as f32).min((height - 250.0).max(weeks as f32 * 24.0));
         self.expansion() * (full - row).max(0.0)

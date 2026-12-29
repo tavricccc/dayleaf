@@ -237,8 +237,8 @@ impl App {
         let no_thoughts = self.writing.index.thoughts_on(day).is_empty();
         let l = &mut self.layout;
         let page = l.editor;
-        let header = header_height(page.w) + 40.0
-            + self.writing.day.extra_height(day, page.w, page.h);
+        let header =
+            header_height(page.w) + 40.0 + self.writing.day.extra_height(day, page.w, page.h);
         l.day_header = Rect::new(page.x, page.y, page.w, header);
         let body = Rect::new(page.x, page.y + header, page.w, page.h - header);
         let (diary, panel) = if no_thoughts || body.h < 80.0 {

@@ -538,7 +538,8 @@ impl App {
         let delta = self.writing.day.expansion() - value;
         self.writing.day.expanded = expanded;
         self.writing.day.reveal = value;
-        self.writing.day.motion = self.clock(std::time::Duration::from_millis(190))
+        self.writing.day.motion = self
+            .clock(std::time::Duration::from_millis(190))
             .map(|clock| (0.0, delta, clock));
         self.relayout();
         self.request_redraw();
@@ -546,9 +547,16 @@ impl App {
 
     pub(in crate::app) fn wheel_week(&mut self, dx: f32, fresh: bool) -> bool {
         let (x, y) = self.pointer.mouse;
-        if self.writing.capture.open || self.writing_covered(x, y)
+        if self.writing.capture.open
+            || self.writing_covered(x, y)
             || !(self.home_shown() || self.layout.day_header.contains(x, y))
-            || !self.writing.day.hits.week_days.iter().any(|(r, _)| r.contains(x, y))
+            || !self
+                .writing
+                .day
+                .hits
+                .week_days
+                .iter()
+                .any(|(r, _)| r.contains(x, y))
         {
             return false;
         }

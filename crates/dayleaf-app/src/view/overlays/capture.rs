@@ -559,7 +559,11 @@ fn draw_panel(
         rx -= 38.0;
 
         let day_btn = Rect::new(rx, bar_y + 3.0, 32.0, 32.0);
-        let day_on = app.writing.capture.day.is_some() || dayleaf_markdown::task_words::read_task(input.text(), local_today()).day.is_some() && !app.writing.capture.manual_day;
+        let day_on = app.writing.capture.day.is_some()
+            || dayleaf_markdown::task_words::read_task(input.text(), local_today())
+                .day
+                .is_some()
+                && !app.writing.capture.manual_day;
         let day_choosing = choosing == Some(CaptureChoice::Day);
         if day_choosing {
             frame.rect_clipped(day_btn, accent.soft, crate::theme::R_CHIP, panel);

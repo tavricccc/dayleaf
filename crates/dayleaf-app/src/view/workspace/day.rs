@@ -152,7 +152,11 @@ fn draw_header(app: &App, frame: &mut Frame<'_>, area: Rect, day: DateKey, hits:
                     continue;
                 }
                 let d = if state.expanded && !(0..7).contains(&col) {
-                    let other = if col < 0 { first.add_days(-1) } else { first.add_days(32) };
+                    let other = if col < 0 {
+                        first.add_days(-1)
+                    } else {
+                        first.add_days(32)
+                    };
                     other.start_of_month().week(0)[0]
                         .add_days(i64::from(r) * 7 + i64::from(col.rem_euclid(7)))
                 } else {

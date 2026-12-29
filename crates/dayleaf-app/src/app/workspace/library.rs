@@ -809,10 +809,13 @@ impl App {
                 }
                 (Some(root), Err(error))
                     if error.kind() == io::ErrorKind::NotFound
-                        && folder == root.join(dayleaf_markdown::daily::DayPart::Diary.folder()) =>
+                        && folder
+                            == root.join(dayleaf_markdown::daily::DayPart::Diary.folder()) =>
                 {
                     let mut snapshot = Snapshot::default();
-                    snapshot.cards.extend(today_diary_card_if_needed(&root, &folder, &[]));
+                    snapshot
+                        .cards
+                        .extend(today_diary_card_if_needed(&root, &folder, &[]));
                     Ok(ScanUpdate::Complete(Ok(snapshot)))
                 }
                 (_, Err(error)) => Err(error),
@@ -981,9 +984,12 @@ fn scan_entry(
             path: entry.path,
             name: entry.name,
             content: CardContent::Folder(entries.map(|entries| {
-                entries.iter().filter(|item| {
-                    item.kind == EntryKind::File && !item.symlink && is_note(&item.path)
-                }).count()
+                entries
+                    .iter()
+                    .filter(|item| {
+                        item.kind == EntryKind::File && !item.symlink && is_note(&item.path)
+                    })
+                    .count()
             })),
             modified: None,
             inside,

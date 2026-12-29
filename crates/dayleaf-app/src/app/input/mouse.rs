@@ -160,9 +160,21 @@ impl App {
             };
             let dx = match delta {
                 MouseScrollDelta::LineDelta(x, _) => x * 48.0,
-                MouseScrollDelta::PixelDelta(d) => d.x as f32 / app.frame.renderer.as_ref().map_or(1.0, Renderer::scale_factor),
+                MouseScrollDelta::PixelDelta(d) => {
+                    d.x as f32
+                        / app
+                            .frame
+                            .renderer
+                            .as_ref()
+                            .map_or(1.0, Renderer::scale_factor)
+                }
             };
-            if dx.abs() > dy.abs() && app.wheel_week(dx, fresh || matches!(delta, MouseScrollDelta::LineDelta(..))) {
+            if dx.abs() > dy.abs()
+                && app.wheel_week(
+                    dx,
+                    fresh || matches!(delta, MouseScrollDelta::LineDelta(..)),
+                )
+            {
                 return;
             }
             if app.writing_scroll(mx, my, dy) {
