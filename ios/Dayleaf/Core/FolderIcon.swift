@@ -6,7 +6,7 @@ enum FolderIcon: String, CaseIterable, Identifiable {
     case sport = "dumbbell", nature = "leaf", money = "creditcard"
 
     var id: String { rawValue }
-    var symbol: String { rawValue }
+    var symbol: String { self == .nature ? "mountain.2" : rawValue }
 
     var name: String {
         switch self {

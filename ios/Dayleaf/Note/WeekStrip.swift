@@ -1,15 +1,11 @@
 import SwiftUI
 
-/// The rhythm of the month: one thin vertical line per day, whose height reflects how much was written.
-/// Replaces the old week strip. Supports tap, horizontal drag with selection haptics, and VoiceOver adjust.
+/// Seven dates with the diary length and outstanding task count for each day.
 struct WeekStrip: View {
-    static let height: CGFloat = 60
-
     let day: Date
-    let isWide: Bool
+    let facts: MonthFacts
     @Environment(Library.self) private var library
     @Environment(\.theme) private var theme
-    @State private var draggedDay: Date?
 
     /// Pure formula from `docs/design/README.md`:
     /// `5 + 33 * sqrt(min(characters, 800) / 800)` when written, `2` when empty.
@@ -19,105 +15,46 @@ struct WeekStrip: View {
         return CGFloat(5.0 + 33.0 * sqrt(ratio))
     }
 
-    private var daysInMonth: [Date] {
-        let calendar = Calendar.current
-        guard let interval = calendar.dateInterval(of: .month, for: day),
-              let range = calendar.range(of: .day, in: .month, for: day) else {
-            return [Day.start(of: day)]
-        }
-        return range.compactMap { offset in
-            calendar.date(byAdding: .day, value: offset - 1, to: interval.start)
-        }.map(Day.start(of:))
-    }
-
-    /// How many tasks are open on each day. What is late waits for today.
-    private var open: [Date: Int] {
-        let today = Day.start(of: .now)
-        var count: [Date: Int] = [:]
-        for todo in library.todos where !todo.isDone {
-            if let day = todo.day { count[max(Day.start(of: day), today), default: 0] += 1 }
-        }
-        return count
-    }
-
-    private var activeDay: Date { draggedDay ?? day }
-
     var body: some View {
-        let days = daysInMonth
-        let lengths = library.diaryLengths
-        let openTasks = open
-        let current = Day.start(of: activeDay)
-
-        GeometryReader { geometry in
-            let width = max(1, geometry.size.width)
-            let count = max(1, days.count)
-            let step = width / CGFloat(count)
-
-            HStack(spacing: 0) {
-                ForEach(days, id: \.self) { date in
-                    let isShown = Day.isSame(date, current)
-                    let length = lengths[date] ?? 0
-                    let hasTasks = (openTasks[date] ?? 0) > 0
-                    let barHeight: CGFloat = isShown ? 44 : Self.lineHeight(characters: length)
-                    let barColor: Color = isShown
-                        ? theme.accent.fill.color
-                        : length > 0 ? theme.accent.quiet.color : theme.textDim.color.opacity(0.6)
-
+        HStack(spacing: 0) {
+            ForEach(Day.week(of: day), id: \.self) { date in
+                let selected = Day.isSame(day, date)
+                let count = facts.open(on: date)
+                let length = facts.characters[date] ?? 0
+                Button { _ = library.show(day: date) } label: {
                     VStack(spacing: 4) {
-                        Spacer(minLength: 0)
+                        Text(Day.weekday(of: date, .narrow))
+                            .interfaceFont(13, style: .footnote)
+                            .foregroundStyle(theme.textMuted.color)
+                        Text(Day.number(of: date).formatted())
+                            .font(.system(size: 17, weight: selected ? .medium : .light))
+                            .monospacedDigit()
+                            .foregroundStyle(selected || Day.isSame(date, .now) ? theme.accent.text.color : theme.text.color)
                         Capsule()
-                            .fill(barColor)
-                            .frame(width: isShown ? 2.5 : 2, height: barHeight)
-                        Circle()
-                            .fill(hasTasks ? (isShown ? theme.accent.fill.color : theme.textMuted.color) : .clear)
-                            .frame(width: 3, height: 3)
+                            .fill(length > 0 ? theme.accent.fill.color : Color.clear)
+                            .frame(width: Self.lineHeight(characters: length) * 0.65, height: 2)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(selected ? theme.chosen : Color.clear, in: Capsule())
+                    .overlay(alignment: .topTrailing) {
+                        if count > 0 {
+                            Circle().fill(theme.accent.fill.color).frame(width: 4.5, height: 4.5)
+                                .padding(.top, 10).padding(.trailing, 7)
+                        }
+                    }
                     .contentShape(.rect)
                 }
-            }
-            .contentShape(.rect)
-            .gesture(
-                SpatialTapGesture()
-                    .onEnded { value in
-                        let index = min(max(Int(value.location.x / step), 0), days.count - 1)
-                        let picked = days[index]
-                        if !Day.isSame(picked, day) {
-                            library.open(day: picked)
-                        }
-                    }
-            )
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 10)
-                    .onChanged { value in
-                        guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                        let index = min(max(Int(value.location.x / step), 0), days.count - 1)
-                        let picked = days[index]
-                        if draggedDay == nil || !Day.isSame(draggedDay!, picked) {
-                            draggedDay = picked
-                            if !Day.isSame(picked, day) { library.open(day: picked) }
-                        }
-                    }
-                    .onEnded { _ in
-                        draggedDay = nil
-                    }
-            )
-        }
-        .frame(height: Self.height)
-        .sensoryFeedback(.selection, trigger: current)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("本月節奏")
-        .accessibilityValue(Day.title(of: current))
-        .accessibilityAdjustableAction { direction in
-            let delta = direction == .increment ? 1 : -1
-            if let next = Calendar.current.date(byAdding: .day, value: delta, to: day) {
-                library.open(day: next)
+                .buttonStyle(PressStyle())
+                .accessibilityLabel(Day.title(of: date))
+                .accessibilityValue([facts.written.contains(date) ? "寫過" : nil, count > 0 ? "\(count) 件待辦" : nil]
+                    .compactMap { $0 }.joined(separator: "，"))
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .padding(.horizontal, 12)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .sensoryFeedback(.selection, trigger: day)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("week")
-        // The adjustable element spans exactly the tappable days, excluding the margins.
-        .padding(.horizontal, isWide ? 24 : 20)
-        .padding(.bottom, 6)
-        .background { theme.editorBg.color }
     }
 }

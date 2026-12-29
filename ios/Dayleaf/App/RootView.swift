@@ -20,7 +20,7 @@ struct RootView: View {
     private var isWide: Bool { width == .regular && height == .regular }
 
     private var showsTabs: Bool {
-        guard !isWide, library.document == nil, !library.isSearching, !library.isChoosing, !capture.isOpen
+        guard !isWide, library.document == nil, !library.inDiaryFolder, !library.isSearching, !library.isChoosing, !capture.isOpen
         else { return false }
         guard let state = library.current?.editor.state else { return true }
         return !state.isEditing && !state.isSelecting && !state.isFinding
@@ -98,7 +98,7 @@ struct RootView: View {
         ZStack(alignment: .bottomTrailing) {
             if showsTabs {
                 TabBar().transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-            } else if isWide, library.document == nil, !capture.isOpen {
+            } else if isWide, library.document == nil, !library.inDiaryFolder, !capture.isOpen {
                 FloatingPlusButton()
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
             }
