@@ -1,0 +1,54 @@
+name: Windows installers
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Windows portable run ID
+        required: true
+        type: string
+      sha256:
+        description: Expected SHA256 of the portable ZIP
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installers:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v5
+        with:
+          name: Dayleaf-windows-x64
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: portable
+      - name: Verify portable package and stage executable
+        env:
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          $zip = "portable/Dayleaf-$version-windows-x64-portable.zip"
+          if ((Get-FileHash $zip).Hash -ne $env:EXPECTED) { throw 'Portable checksum mismatch' }
+          Expand-Archive $zip portable/app
+          $out = 'target/x86_64-pc-windows-msvc/release'
+          New-Item -ItemType Directory -Force "$out/bundle/icons"
+          Copy-Item portable/app/dayleaf.exe "$out/dayleaf.exe"
+          Copy-Item portable/app/dayleaf.ico "$out/bundle/icons/dayleaf.ico"
+          node --input-type=module -e "import {version,msiVersion} from './release/common/config.mjs';console.log(JSON.stringify({version:version(),msiVersion:msiVersion(version())}))" | Set-Content "$env:RUNNER_TEMP/build-config.json"
+      - name: Install packaging tools
+        run: |
+          choco install nsis --version=3.11 --allow-downgrade --yes --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          choco install wixtoolset --version=3.14.1 --allow-downgrade --yes --no-progress
+      - name: Package unsigned setup and MSI
+        run: ./release/windows/package.ps1 -Phase installers
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Dayleaf-windows-installers
+          path: |
+            target/*/release/bundle/nsis/*-setup.exe
+            target/*/release/bundle/msi/*.msi
+          if-no-files-found: error
